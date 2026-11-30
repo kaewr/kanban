@@ -20,6 +20,7 @@ import { loadBoardOwners } from "@/lib/board/load";
 import { currentBoardYear, parseYearParam, yearDateRange, yearLabel, yearOptions } from "@/lib/board/year";
 import { monthSeries, parseSummary, type DashboardSummary } from "@/lib/dashboard/summary";
 import { parseLeaveSummary } from "@/lib/leave/summary";
+import { managesOthers } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { CategoryDoneChart, MonthlyDoneChart } from "./charts";
@@ -146,6 +147,8 @@ function PeopleTable({ summary }: { summary: DashboardSummary }) {
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const profile = await requireProfile();
   const isAdmin = profile.role === "admin";
+  // FR-21: a unit head sees their unit (RLS limits the rows); only admins pick a unit.
+  const seesTeam = managesOthers(profile.role);
   const params = await searchParams;
   const supabase = await createClient();
 
@@ -155,18 +158,22 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const current = currentBoardYear({ yearType, fiscalStartMonth });
   const year = parseYearParam(params.year, current);
 
-  // FR-16: users see their own numbers (RLS); admins may narrow by unit and person.
-  const [owners, unitsRes] = isAdmin
-    ? await Promise.all([loadBoardOwners(), supabase.from("units").select("id, name").order("sort_order")])
+  // FR-16: users see their own numbers (RLS); admins may narrow by unit and person,
+  // unit heads by person within their unit (FR-21).
+  const [owners, unitsRes] = seesTeam
+    ? await Promise.all([
+        loadBoardOwners(),
+        isAdmin ? supabase.from("units").select("id, name").order("sort_order") : Promise.resolve(null),
+      ])
     : [null, null];
   const units = unitsRes?.data ?? null;
   const unitId = isAdmin && typeof params.unit === "string" && units?.some((u) => u.id === params.unit) ? params.unit : "";
-  const userId = isAdmin && typeof params.user === "string" && owners?.some((o) => o.id === params.user) ? params.user : "";
+  const userId = seesTeam && typeof params.user === "string" && owners?.some((o) => o.id === params.user) ? params.user : "";
 
   const { data, error } = await supabase.rpc("dashboard_summary", {
     p_year: year,
     p_unit_id: unitId || undefined,
-    p_owner_id: isAdmin ? userId || undefined : profile.id,
+    p_owner_id: seesTeam ? userId || undefined : profile.id,
   });
   if (error) throw new Error("โหลดข้อมูล Dashboard ไม่สำเร็จ");
   const summary = parseSummary(data);
@@ -177,7 +184,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     p_from: range.from,
     p_to: range.to,
     p_unit_id: unitId || undefined,
-    p_owner_id: isAdmin ? userId || undefined : profile.id,
+    p_owner_id: seesTeam ? userId || undefined : profile.id,
   });
   if (leaveRes.error) throw new Error("โหลดข้อมูลวันลาไม่สำเร็จ");
   const leavePeople = parseLeaveSummary(leaveRes.data);
@@ -197,7 +204,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             Dashboard
           </h1>
           <p className="text-sm text-muted-foreground">
-            {isAdmin ? "ภาพรวมงานของทุกคน" : "ภาพรวมงานของคุณ"} · {yearLabel(year, yearType)}
+            {isAdmin
+              ? "ภาพรวมงานของทุกคน"
+              : seesTeam
+                ? `ภาพรวมของคนใน${profile.unitName ?? "งานของคุณ"}`
+                : "ภาพรวมงานของคุณ"}{" "}
+            · {yearLabel(year, yearType)}
           </p>
         </div>
         <DashboardFilters
@@ -312,8 +324,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         />
       </div>
 
-      {isAdmin && !userId && <PeopleTable summary={summary} />}
-      {isAdmin ? (
+      {seesTeam && !userId && <PeopleTable summary={summary} />}
+      {seesTeam ? (
         <LeaveTable people={leavePeople} months={months} />
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:max-w-xl">
@@ -321,7 +333,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <StatTile icon={CalendarOffIcon} label="วันลาเดือนนี้" value={`${leaveThisMonth} วัน`} testId="stat-leave-month" />
         </div>
       )}
-      {!isAdmin && (
+      {!seesTeam && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <ScanEyeIcon className="size-3.5" aria-hidden />
           ข้อมูลนับเฉพาะงานของ{yearLabel(year, yearType)}บนบอร์ดของคุณ

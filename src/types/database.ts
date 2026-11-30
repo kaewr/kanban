@@ -524,6 +524,7 @@ export type Database = {
       is_active_profile: { Args: { p_id: string }; Returns: boolean }
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_unit_head_of: { Args: { p_owner: string }; Returns: boolean }
       leave_summary: {
         Args: {
           p_from: string

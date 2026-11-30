@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { BoardOwner } from "@/lib/board/load";
 import { boardHref } from "@/lib/routes";
 
-/** BR-28: make it obvious that an admin is editing someone else's board. */
+/** BR-28 / BR-60: make it obvious that an admin or unit head is editing someone else's board. */
 export function ForeignBoardBanner({ owner, year }: { owner: BoardOwner; year: number }) {
   return (
     <div

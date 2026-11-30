@@ -23,8 +23,8 @@ npm run test:e2e     # Playwright (build + start ให้เอง)
 # Supabase local (dev) — ต้องเปิด Docker Desktop ก่อน / พอร์ต 553xx (Studio http://127.0.0.1:55323)
 npm run db:start                    # เปิด stack local (ครั้งแรกรัน migrations ให้เอง)
 npm run db:stop
-npm run db:reset                    # ล้าง local + รัน migrations ใหม่ + สร้าง admin + ผู้ใช้งานวิชาการ 7 คน
-npm run db:seed-users               # เพิ่มผู้ใช้งานวิชาการ (รันซ้ำได้) / :prod เมื่อผู้ใช้สั่งเท่านั้น
+npm run db:reset                    # ล้าง local + รัน migrations ใหม่ + สร้าง admin + บุคลากร 4 งาน (23 คน)
+npm run db:seed-users               # เพิ่มบุคลากร 4 งาน scripts/seed-staff-users.mts (รันซ้ำได้ ข้ามคนที่มี username หรือชื่อซ้ำ ไม่แก้คนเดิม) / :prod เมื่อผู้ใช้สั่งเท่านั้น
 npm run db:types                    # gen types จาก local
 npx supabase migration new <name>   # สร้างไฟล์ migration
 
@@ -77,7 +77,7 @@ docs/requirements.md     # สเปก
 - migration ที่เขียนแล้วและ push แล้ว ห้ามแก้ไฟล์เดิม ให้สร้างไฟล์ใหม่
 - **prod มีข้อมูลจริงที่ใช้งานอยู่ (ตั้งแต่ 23 พ.ย. 2026)**: migration ต้องไม่ทำลายข้อมูลเดิม (เพิ่มตาราง/คอลัมน์ที่มี default, `create or replace`, `on conflict do nothing`) ถ้าต้อง UPDATE/DELETE/drop/rename หรือเพิ่ม constraint ที่ข้อมูลเดิมอาจผิด ให้แจ้งในแผนและรออนุมัติ / ให้ผู้ใช้ดาวน์โหลด backup (`/admin/backup`) ก่อน `db push --remote` ทุกครั้ง / ห้ามเขียนข้อมูลลง prod (สคริปต์ `*:prod`, SQL, service role) ถ้าผู้ใช้ไม่ได้สั่ง
 - ฟังก์ชันที่ผู้ใช้เรียกใช้ `security invoker` เพื่อให้ RLS ทำงาน
-- ข้อยกเว้น: helper ที่ใช้ใน policy (`is_admin()`, `is_active_user()`, `is_active_profile()`) เป็น `security definer` + `set search_path = ''` เพื่อเลี่ยง RLS วนซ้ำบน `profiles` / `review_decide()` และ trigger `task_reviews_notify()` เป็น `security definer` เพราะผู้ตรวจไม่ใช่เจ้าของงาน — ทำได้เฉพาะคำขอที่เปิดอยู่และผู้เรียกเป็นผู้ตรวจ
+- ข้อยกเว้น: helper ที่ใช้ใน policy (`is_admin()`, `is_active_user()`, `is_active_profile()`, `is_unit_head_of()`) เป็น `security definer` + `set search_path = ''` เพื่อเลี่ยง RLS วนซ้ำบน `profiles` / `review_decide()` และ trigger `task_reviews_notify()` เป็น `security definer` เพราะผู้ตรวจไม่ใช่เจ้าของงาน — ทำได้เฉพาะคำขอที่เปิดอยู่และผู้เรียกเป็นผู้ตรวจ
 - `tasks.year` เก็บเป็น พ.ศ. / ปีงบเรียกตามปีที่สิ้นสุด (ต.ค. 2569 = ปีงบ 2570)
 - ผู้ใช้ไม่มีสิทธิ์ UPDATE `profiles` แก้ผ่าน server route + service role เท่านั้น / ไม่มี hard DELETE (soft delete)
 
@@ -87,7 +87,7 @@ docs/requirements.md     # สเปก
 - เก็บ `moved_at` ทุกครั้งที่งานเปลี่ยนคอลัมน์ และใช้ค่านี้ใน `task_history.changed_at`
 - กติกา `started_at` / `completed_at` ตาม BR-01, BR-03, BR-04 (client ใช้ใน store, server บังคับซ้ำใน `save_board_changes`)
 - เมื่อชน: ไม่เขียนอะไรเลย → ผู้ใช้โหลดเฉพาะงานที่ชนใหม่ การเปลี่ยนแปลงอื่นยังอยู่
-- Admin เปิดบอร์ดคนอื่นที่ `/board?user=<username>` (FR-11) — server ตรวจ role ก่อนใช้ `?user=` (user ทั่วไปถูกเพิกเฉย) + แถบ `ForeignBoardBanner` (BR-28) / ลิงก์บอร์ดสร้างด้วย `boardHref()`
+- Admin เปิดบอร์ดคนอื่นที่ `/board?user=<username>` (FR-11) และหัวหน้างาน (`head`, FR-21/BR-60) เปิดได้เฉพาะคนในสังกัดเดียวกันที่ไม่ใช่ admin — server ตรวจ `managesOthers()` (`src/lib/roles.ts`) ก่อนใช้ `?user=` (user ทั่วไปถูกเพิกเฉย) รายชื่อมาจาก `loadBoardOwners()` ที่ RLS กรองให้ + แถบ `ForeignBoardBanner` (BR-28) / ลิงก์บอร์ดสร้างด้วย `boardHref()`
 - หมวดหมู่ (FR-18) และตั้งค่าปี (FR-19) แก้ผ่าน Server Action ด้วย session ของ admin (RLS บังคับ) ไม่ใช้ service role / เรียงลำดับผ่าน `reorder_categories(p_ids)` / เปลี่ยนรูปแบบปีไม่คำนวณ `tasks.year` ของงานเดิมใหม่
 - FR-13 ไฮไลต์: `dueState()` ใน `src/lib/board/rules.ts` (เกินกำหนด = แดง, วันนี้ถึง +3 วัน = ส้ม, งานเสร็จไม่ไฮไลต์) / FR-14 ตัวกรองบนบอร์ดอยู่ใน state ของ `BoardView` เท่านั้น (ไม่บันทึก ล้างเมื่อ refresh) ตำแหน่งตอนลากคำนวณจากคอลัมน์เต็ม
 - FR-16 Dashboard คำนวณใน `dashboard_summary(p_year, p_unit_id, p_owner_id)` (security invoker → RLS) ขอบเขต = งานที่ `tasks.year` = ปีที่เลือก / กราฟใช้ token `--chart-bar` (ผ่าน dataviz validator ทั้ง light/dark) และมี "ดูเป็นตาราง"
@@ -105,8 +105,9 @@ docs/requirements.md     # สเปก
 
 ### Auth
 - Login = เลือกชื่อจาก dropdown (BR-20) — รายชื่อโหลดด้วย service role ใน `src/lib/accounts.ts` (เฉพาะ id + ชื่อ + สังกัด ของบัญชีที่ใช้งานอยู่) / username สร้างอัตโนมัติ `generateUsername()` → `<username>@kanban.local` (BR-21) ไม่แสดงใน UI / ชื่อ-นามสกุลของบัญชีที่ใช้งานอยู่ห้ามซ้ำ (`isNameTaken`)
-- สังกัดงาน `units` ตายตัว 4 งาน (BR-29) / ตำแหน่ง admin แก้เท่านั้น (BR-30) / ผู้ใช้แก้ชื่อ + `year_type` ของตัวเองผ่าน `updateOwnProfile` (BR-31) / บอร์ดใช้ `year_type` ของเจ้าของบอร์ด
-- `must_change_password = true` → ผู้ใช้ทั่วไป**ไม่บล็อก** แสดงแถบเตือน `DefaultPasswordBanner` ทุกหน้าจนกว่าจะเปลี่ยนรหัสที่ `/profile` (FR-02 แก้ไข 20 พ.ย. 2026) / **admin ถูกบล็อก (BR-59, v1.4.0)**: login + proxy + `requireProfile()` ส่งไป `/profile?reason=admin-must-change-password` (หน้าโปรไฟล์/header/`updateOwnProfile` เรียก `requireProfile({ allowMustChange: true })`), `requireAdminApi` ตอบ 403 และ `is_admin()` ใน DB คืน false / รหัสใหม่ ≥ 8 (`MIN_PASSWORD_LENGTH`)
+- สังกัดงาน `units` ตายตัว 4 งาน (BR-29: วิชาการ, บริหารทั่วไป, แผนงาน, พัฒนาทักษะดิจิทัล) / ตำแหน่ง admin แก้เท่านั้น (BR-30) / ผู้ใช้แก้ชื่อ + `year_type` ของตัวเองผ่าน `updateOwnProfile` (BR-31) / บอร์ดใช้ `year_type` ของเจ้าของบอร์ด
+- Role: `user` / `head` (หัวหน้างาน, BR-60) / `admin` — แปลงด้วย `toUserRole()`, ป้ายไทย `ROLE_LABEL`, กติกาใน `src/lib/roles.ts` (`managesOthers`, `mustChangeBeforeUse`) / หัวหน้า: หน้าที่ admin เห็นทุกคน (บอร์ด, Dashboard, ปฏิทินวันลา) ใช้ `managesOthers()` แล้วให้ RLS กรอง ส่วนเลือกสังกัดและบันทึกวันลาแทนยังเป็น admin เท่านั้น
+- `must_change_password = true` → ผู้ใช้ทั่วไป**ไม่บล็อก** แสดงแถบเตือน `DefaultPasswordBanner` ทุกหน้าจนกว่าจะเปลี่ยนรหัสที่ `/profile` (FR-02 แก้ไข 20 พ.ย. 2026) / **admin และหัวหน้างานถูกบล็อก (BR-59 v1.4.0, BR-60 v1.5.0)**: login + proxy + `requireProfile()` ส่งไป `/profile?reason=admin-must-change-password` (หน้าโปรไฟล์/header/`updateOwnProfile` เรียก `requireProfile({ allowMustChange: true })`), `requireAdminApi` ตอบ 403 และ `is_admin()` ใน DB คืน false / รหัสใหม่ ≥ 8 (`MIN_PASSWORD_LENGTH`)
 - proxy (`src/proxy.ts`) ตรวจแค่ login แล้วหรือยัง และบัญชีถูกปิดหรือไม่
 - หน้าและ Server Action ต้องเรียก `requireProfile()` / `requireAdmin()` จาก `src/lib/auth.ts` เสมอ ไม่พึ่ง proxy อย่างเดียว
 
@@ -144,3 +145,5 @@ docs/requirements.md     # สเปก
 - [x] ปรับความปลอดภัย (v1.4.0, FR-30)
 - [x] เลขเวอร์ชันบนทุกหน้า + หน้า "มีอะไรใหม่" (v1.3.0)
 - [x] Tag ผู้ตรวจ + หน้าตรวจงาน + แจ้งเตือนในระบบ (FR-27) + เวลาที่ใช้เป็นนาที (FR-28) + รายละเอียด/วันเวลาบนการ์ด (FR-29)
+- [x] หัวหน้างาน (FR-21, BR-60) + บุคลากร 4 งาน (v1.5.0)
+- [ ] FR-31 วิเคราะห์ระยะเวลางาน (แผนอนุมัติแล้ว 29 พ.ย. 2026: บังคับนาทีเมื่อเข้า done ≥ 1 งานเก่าแสดง 0, ผู้ตรวจผ่าน = 0 + แจ้งเจ้าของ, แท็บใน Dashboard) / FR-32 ภาระงานและความตรงเวลา (เสนอ ยังไม่อนุมัติ)

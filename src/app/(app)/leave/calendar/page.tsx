@@ -7,6 +7,7 @@ import { bangkokDate, formatThaiWeekdayDate } from "@/lib/board/dates";
 import { loadBoardOwners } from "@/lib/board/load";
 import { monthGrid, monthLabel, parseMonthParam, shiftMonth, spreadByDay } from "@/lib/leave/calendar";
 import { LEAVE_LABEL, LEAVE_TYPES, type LeaveType } from "@/lib/leave/rules";
+import { managesOthers } from "@/lib/roles";
 import { ROUTES } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -21,12 +22,14 @@ const WEEKDAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
 type Entry = { id: string; ownerId: string; who: string; leaveType: LeaveType; startDate: string; endDate: string };
 
 /**
- * BR-48: month calendar of leave and holidays. Admins see everyone (optionally one unit);
- * everyone else sees only their own leave (RLS enforces this as well).
+ * BR-48: month calendar of leave and holidays. Admins see everyone (optionally one unit),
+ * unit heads their unit (FR-21); everyone else sees only their own leave (RLS enforces this as well).
  */
 export default async function LeaveCalendarPage({ searchParams }: PageProps<"/leave/calendar">) {
   const profile = await requireProfile();
   const isAdmin = profile.role === "admin";
+  // FR-21: a unit head also sees their unit's leave (read only; RLS limits the rows).
+  const seesTeam = managesOthers(profile.role);
   const params = await searchParams;
   const today = bangkokDate(new Date());
   const month = parseMonthParam(params.month, today.slice(0, 7));
@@ -35,7 +38,7 @@ export default async function LeaveCalendarPage({ searchParams }: PageProps<"/le
   const to = weeks[weeks.length - 1]![6]!.date;
 
   const supabase = await createClient();
-  const owners = isAdmin ? await loadBoardOwners() : [];
+  const owners = seesTeam ? await loadBoardOwners() : [];
   const units = isAdmin ? ((await supabase.from("units").select("id, name").order("name")).data ?? []) : [];
   const unit = isAdmin && typeof params.unit === "string" && units.some((u) => u.id === params.unit) ? params.unit : null;
 
@@ -46,7 +49,7 @@ export default async function LeaveCalendarPage({ searchParams }: PageProps<"/le
     .lte("start_date", to)
     .gte("end_date", from)
     .order("start_date");
-  if (!isAdmin) leavesQuery = leavesQuery.eq("owner_id", profile.id);
+  if (!seesTeam) leavesQuery = leavesQuery.eq("owner_id", profile.id);
   const [leavesRes, holidaysRes] = await Promise.all([
     leavesQuery,
     supabase.from("holidays").select("holiday_date, name").gte("holiday_date", from).lte("holiday_date", to),
@@ -76,7 +79,7 @@ export default async function LeaveCalendarPage({ searchParams }: PageProps<"/le
     return `${ROUTES.leaveCalendar}?${query}`;
   };
   const leaveHref = (e: Entry) => (isAdmin && e.ownerId !== profile.id ? `${ROUTES.leave}?user=${e.ownerId}` : ROUTES.leave);
-  const label = (e: Entry) => (isAdmin ? `${e.who} · ${LEAVE_LABEL[e.leaveType]}` : LEAVE_LABEL[e.leaveType]);
+  const label = (e: Entry) => (seesTeam ? `${e.who} · ${LEAVE_LABEL[e.leaveType]}` : LEAVE_LABEL[e.leaveType]);
   const daysInMonth = weeks.flat().filter((d) => d.inMonth);
   const agenda = daysInMonth.filter((d) => holidays.has(d.date) || byDay.has(d.date));
 
@@ -93,7 +96,11 @@ export default async function LeaveCalendarPage({ searchParams }: PageProps<"/le
             ปฏิทินวันลา
           </h1>
           <p className="text-sm text-muted-foreground">
-            {isAdmin ? "วันลาของทุกคนและวันหยุดราชการ" : "วันลาของคุณและวันหยุดราชการ"}
+            {isAdmin
+              ? "วันลาของทุกคนและวันหยุดราชการ"
+              : seesTeam
+                ? `วันลาของคนใน${profile.unitName ?? "งานของคุณ"}และวันหยุดราชการ`
+                : "วันลาของคุณและวันหยุดราชการ"}
           </p>
         </div>
         {isAdmin && <UnitFilter month={month} unit={unit} units={units} />}

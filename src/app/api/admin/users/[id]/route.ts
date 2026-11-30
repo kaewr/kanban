@@ -56,7 +56,7 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/adm
   }
   if (Object.keys(update).length === 0) return apiError(400, "ไม่มีข้อมูลที่ต้องแก้ไข");
 
-  if (id === admin.id && (update.role === "user" || update.is_active === false)) {
+  if (id === admin.id && ((update.role !== undefined && update.role !== "admin") || update.is_active === false)) {
     return apiError(400, "ไม่สามารถลดสิทธิ์หรือปิดการใช้งานบัญชีของตัวเองได้"); // BR-27
   }
 

@@ -4,12 +4,11 @@ import { PasswordForm } from "@/components/password-form";
 import { ProfileForm } from "@/components/profile-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { mustChangeBeforeUse, requireProfile } from "@/lib/auth";
+import { ROLE_LABEL } from "@/lib/roles";
 
 export const metadata = { title: "โปรไฟล์ | Kanban Board บันทึกงาน" };
 // Every page reads the session per request, so it cannot be an instant navigation.
 export const instant = false;
-
-const ROLE_LABEL = { admin: "ผู้ดูแลระบบ", user: "ผู้ใช้งาน" } as const;
 
 export default async function ProfilePage() {
   const profile = await requireProfile({ allowMustChange: true });
@@ -21,14 +20,14 @@ export default async function ProfilePage() {
         โปรไฟล์
       </h1>
 
-      {/* BR-59 */}
+      {/* BR-59, BR-60 */}
       {mustChangeBeforeUse(profile) && (
         <p
           role="alert"
           data-testid="admin-must-change"
           className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
         >
-          บัญชีผู้ดูแลระบบยังใช้รหัสผ่านเริ่มต้น กรุณาตั้งรหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร) ด้านล่างก่อนใช้งานหน้าอื่น
+          บัญชี{ROLE_LABEL[profile.role]}ยังใช้รหัสผ่านเริ่มต้น กรุณาตั้งรหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร) ด้านล่างก่อนใช้งานหน้าอื่น
         </p>
       )}
 

@@ -1,6 +1,7 @@
 import { KeyRoundIcon } from "lucide-react";
 import Link from "next/link";
 import { getCurrentProfile, mustChangeBeforeUse } from "@/lib/auth";
+import { ROLE_LABEL } from "@/lib/roles";
 import { ROUTES } from "@/lib/routes";
 
 /**
@@ -22,7 +23,7 @@ export async function DefaultPasswordBanner() {
         <KeyRoundIcon className="size-4 shrink-0" aria-hidden />
         <p className="flex-1">
           {mustChangeBeforeUse(profile)
-            ? "ผู้ดูแลระบบต้องเปลี่ยนรหัสผ่านเริ่มต้นก่อนใช้งาน (สิทธิ์ผู้ดูแลระบบจะกลับมาหลังเปลี่ยนรหัส)"
+            ? `${ROLE_LABEL[profile.role]}ต้องเปลี่ยนรหัสผ่านเริ่มต้นก่อนใช้งาน (สิทธิ์${ROLE_LABEL[profile.role]}จะกลับมาหลังเปลี่ยนรหัส)`
             : "คุณยังใช้รหัสผ่านเริ่มต้น เพื่อความปลอดภัยควรเปลี่ยนรหัสผ่าน"}
         </p>
         <Link

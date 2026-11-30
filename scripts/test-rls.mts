@@ -84,7 +84,11 @@ async function cleanup(): Promise<void> {
   }
 }
 
-async function createTestUser(suffix: string, role: "user" | "admin"): Promise<TestUser> {
+async function createTestUser(
+  suffix: string,
+  role: "user" | "head" | "admin",
+  unitId: string | null = null,
+): Promise<TestUser> {
   const username = `${TEST_PREFIX}${suffix}`;
   const password = randomUUID();
   const created = await service.auth.admin.createUser({
@@ -100,6 +104,7 @@ async function createTestUser(suffix: string, role: "user" | "admin"): Promise<T
     username,
     display_name: username,
     role,
+    unit_id: unitId,
     must_change_password: false,
   });
   if (inserted.error) throw new Error(`insert profile ${username}: ${inserted.error.message}`);
@@ -562,6 +567,120 @@ async function main(): Promise<void> {
     check("inactive admin reads no tasks", (adminTasks.data ?? []).length === 0);
     const adminUpd = await admin.client.from("tasks").update({ priority: 3 }).eq("id", taskB).select("id");
     check("inactive admin cannot update tasks", (adminUpd.data ?? []).length === 0);
+  }
+
+  // ------------------------------------------------------------------ FR-21 / BR-60
+  console.log("\nUnit head (FR-21, BR-60)");
+  {
+    const head = await createTestUser("head", "head", "planning");
+    const member = await createTestUser("member", "user", "planning");
+    const outsider = await createTestUser("outsider", "user", "digital_skills");
+    const unitAdmin = await createTestUser("unit_admin", "admin", "planning");
+    const c = head.client;
+
+    const taskM = await insertTaskAsService(member.id, category.id, "งานของสมาชิก");
+    const taskO = await insertTaskAsService(outsider.id, category.id, "งานของคนนอกงาน");
+    const taskAdm = await insertTaskAsService(unitAdmin.id, category.id, "งานของ admin ในงาน");
+    must(
+      await service.from("leaves").insert([
+        { owner_id: member.id, leave_type: "sick", start_date: "2026-01-05", end_date: "2026-01-05", created_by: member.id },
+        { owner_id: outsider.id, leave_type: "sick", start_date: "2026-01-05", end_date: "2026-01-05", created_by: outsider.id },
+      ]).select("id"),
+      "seed leaves",
+    );
+
+    const tasks = (await c.from("tasks").select("id")).data ?? [];
+    const seen = new Set(tasks.map((t: { id: string }) => t.id));
+    check("head sees a unit member's task", seen.has(taskM));
+    check("head cannot see a task outside the unit", !seen.has(taskO));
+    check("head cannot see an admin's task in the same unit", !seen.has(taskAdm));
+    check("head cannot see other users' tasks (A, B)", !seen.has(taskA) && !seen.has(taskB));
+
+    const profiles = new Set(((await c.from("profiles").select("id")).data ?? []).map((p: { id: string }) => p.id));
+    check("head reads own and member profiles", profiles.has(head.id) && profiles.has(member.id));
+    check("head cannot read profiles outside the unit or of admins", !profiles.has(outsider.id) && !profiles.has(unitAdmin.id));
+
+    const updM = await c.from("tasks").update({ priority: 1 }).eq("id", taskM).select("id");
+    check("head can update a member's task", (updM.data ?? []).length === 1, updM.error?.message);
+    const updO = await c.from("tasks").update({ priority: 1 }).eq("id", taskO).select("id");
+    check("head cannot update a task outside the unit", (updO.data ?? []).length === 0);
+    const updAdm = await c.from("tasks").update({ priority: 1 }).eq("id", taskAdm).select("id");
+    check("head cannot update an admin's task", (updAdm.data ?? []).length === 0);
+
+    const insM = await c
+      .from("tasks")
+      .insert({ owner_id: member.id, title: "งานที่หัวหน้าเพิ่ม", status: "short_term", category_id: category.id, year: YEAR })
+      .select("id");
+    check("head can create a task for a member", insM.error === null && (insM.data ?? []).length === 1, insM.error?.message);
+    const insO = await c
+      .from("tasks")
+      .insert({ owner_id: outsider.id, title: "spoof", status: "short_term", category_id: category.id, year: YEAR });
+    check("head cannot create a task outside the unit", insO.error !== null);
+
+    const histOk = await c.from("task_history").insert({ task_id: taskM, to_status: "in_progress", changed_by: head.id });
+    check("head can append history to a member's task as themselves", histOk.error === null, histOk.error?.message);
+    const histSpoof = await c.from("task_history").insert({ task_id: taskM, to_status: "done", changed_by: member.id });
+    check("head cannot write history in the member's name", histSpoof.error !== null);
+    const histO = await c.from("task_history").insert({ task_id: taskO, to_status: "done", changed_by: head.id });
+    check("head cannot append history outside the unit", histO.error !== null);
+
+    // Saving through the board's function works for a member's task (security invoker).
+    const row = must(await service.from("tasks").select("*").eq("id", taskM).single(), "reload member task") as {
+      version: number; title: string; category_id: string; priority: number; position: number;
+    };
+    const save = await c.rpc("save_board_changes", {
+      p_changes: {
+        tasks: [{
+          op: "update", id: taskM, version: row.version, owner_id: member.id, title: row.title, description: null,
+          status: "in_progress", category_id: row.category_id, priority: row.priority, year: YEAR,
+          due_date: null, progress: null, position: row.position, started_at: null, completed_at: null, reviewer_id: null,
+          moves: [{ from: "short_term", to: "in_progress", moved_at: new Date().toISOString() }],
+        }],
+      },
+    });
+    const saved = save.data as { ok?: boolean } | null;
+    check("head can save a member's board (save_board_changes)", save.error === null && saved?.ok === true, save.error?.message);
+    const savedHistory = must(
+      await service.from("task_history").select("changed_by").eq("task_id", taskM).eq("to_status", "in_progress"),
+      "reload member history",
+    ) as { changed_by: string }[];
+    check("history records the head as the one who moved it", savedHistory.every((h) => h.changed_by === head.id));
+
+    const leaves = new Set(((await c.from("leaves").select("owner_id")).data ?? []).map((l: { owner_id: string }) => l.owner_id));
+    check("head reads a member's leave", leaves.has(member.id));
+    check("head cannot read leave outside the unit", !leaves.has(outsider.id));
+    const leaveIns = await c
+      .from("leaves")
+      .insert({ owner_id: member.id, leave_type: "personal", start_date: "2026-02-02", end_date: "2026-02-02", created_by: head.id });
+    check("head cannot record leave for a member", leaveIns.error !== null);
+
+    const catIns = await c.from("categories").insert({ name: "rls_test_head", sort_order: 99 });
+    check("head has no admin rights (categories)", catIns.error !== null);
+
+    const dash = await c.rpc("dashboard_summary", { p_year: YEAR });
+    const people = ((dash.data as { people?: { id: string }[] } | null)?.people ?? []).map((p) => p.id);
+    check(
+      "dashboard of a head covers only their unit",
+      people.includes(member.id) && people.includes(head.id) && !people.includes(outsider.id) && !people.includes(unitAdmin.id),
+      dash.error?.message,
+    );
+
+    const memberSees = new Set(((await member.client.from("tasks").select("owner_id")).data ?? []).map((t: { owner_id: string }) => t.owner_id));
+    check("a member cannot see other people's tasks in the unit", [...memberSees].every((id) => id === member.id));
+
+    // BR-60: no head rights while on the default password.
+    must(await service.from("profiles").update({ must_change_password: true }).eq("id", head.id).select("id"), "flag head");
+    const blocked = (await c.from("tasks").select("id").eq("id", taskM)).data ?? [];
+    check("head on the default password cannot see members' tasks", blocked.length === 0);
+    must(await service.from("profiles").update({ must_change_password: false }).eq("id", head.id).select("id"), "unflag head");
+
+    // A head moved to another unit loses the old one.
+    must(await service.from("profiles").update({ unit_id: "digital_skills" }).eq("id", head.id).select("id"), "move head");
+    const moved = new Set(((await c.from("tasks").select("id")).data ?? []).map((t: { id: string }) => t.id));
+    check("head follows their current unit", moved.has(taskO) && !moved.has(taskM));
+
+    // Leave the BR-27 checks below with the real admins as the only active ones.
+    must(await service.from("profiles").update({ is_active: false }).eq("id", unitAdmin.id).select("id"), "deactivate unit admin");
   }
 
   // ------------------------------------------------------------------ BR-27

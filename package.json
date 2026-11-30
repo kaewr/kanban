@@ -1,6 +1,6 @@
 {
   "name": "kanban",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -15,8 +15,8 @@
     "db:create-admin": "node --env-file=.env.local scripts/create-admin.mts",
     "db:push:prod": "supabase db push --remote",
     "db:create-admin:prod": "node --env-file=.env.prod scripts/create-admin.mts",
-    "db:seed-users": "node --env-file=.env.local scripts/seed-academic-users.mts",
-    "db:seed-users:prod": "node --env-file=.env.prod scripts/seed-academic-users.mts",
+    "db:seed-users": "node --env-file=.env.local scripts/seed-staff-users.mts",
+    "db:seed-users:prod": "node --env-file=.env.prod scripts/seed-staff-users.mts",
     "db:test-rls": "node --env-file=.env.local scripts/test-rls.mts",
     "test:smoke-auth": "node --env-file=.env.local scripts/smoke-auth.mts",
     "test:e2e": "playwright test",

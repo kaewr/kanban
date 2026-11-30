@@ -10,7 +10,8 @@ export const TASK_STATUSES = [
 ] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-export const USER_ROLES = ["user", "admin"] as const;
+// "head" (FR-21, BR-60): manages the boards of their own unit.
+export const USER_ROLES = ["user", "head", "admin"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export type YearType = "calendar" | "fiscal";

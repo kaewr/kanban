@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { mustChangeBeforeUse, toUserRole } from "@/lib/roles";
 import { ADMIN_MUST_CHANGE_PASSWORD, ROUTES } from "@/lib/routes";
 import type { UserRole, YearType } from "@/types/domain";
 
@@ -39,7 +40,7 @@ export const getCurrentProfile = cache(async (): Promise<CurrentProfile | null> 
     id: profile.id,
     username: profile.username,
     displayName: profile.display_name,
-    role: profile.role === "admin" ? "admin" : "user",
+    role: toUserRole(profile.role),
     mustChangePassword: profile.must_change_password,
     unitId: profile.unit_id,
     unitName: profile.units?.name ?? null,
@@ -49,8 +50,8 @@ export const getCurrentProfile = cache(async (): Promise<CurrentProfile | null> 
 });
 
 /**
- * For app pages and actions: signed in and active. An admin still on the default
- * password is sent to /profile first (BR-59) unless the caller is the profile page
+ * For app pages and actions: signed in and active. An admin or unit head still on the
+ * default password is sent to /profile first (BR-59, BR-60) unless the caller is the profile page
  * or its own actions (`allowMustChange`).
  */
 export async function requireProfile(opts: { allowMustChange?: boolean } = {}): Promise<CurrentProfile> {
@@ -70,7 +71,4 @@ export async function requireAdmin(): Promise<CurrentProfile> {
   return profile;
 }
 
-/** BR-59: an admin still on the default password must change it before anything else. */
-export function mustChangeBeforeUse(profile: Pick<CurrentProfile, "role" | "mustChangePassword">): boolean {
-  return profile.role === "admin" && profile.mustChangePassword;
-}
+export { mustChangeBeforeUse };

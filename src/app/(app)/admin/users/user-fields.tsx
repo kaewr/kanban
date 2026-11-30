@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DISPLAY_NAME_MAX, POSITION_MAX } from "@/lib/admin/users";
+import { ROLE_LABEL } from "@/lib/roles";
+import { USER_ROLES, type UserRole } from "@/types/domain";
 import type { UnitOption } from "./types";
 
 /** Shared fields of the create / edit dialogs: name, unit (BR-29), position (BR-30), role. */
@@ -15,7 +17,7 @@ export function UserFields({
 }: {
   idPrefix: string;
   units: UnitOption[];
-  defaults?: { displayName: string; unitId: string | null; position: string | null; role: "user" | "admin" };
+  defaults?: { displayName: string; unitId: string | null; position: string | null; role: UserRole };
   roleLocked?: boolean;
 }) {
   return (
@@ -51,10 +53,17 @@ export function UserFields({
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${idPrefix}-role`}>บทบาท</Label>
           <NativeSelect id={`${idPrefix}-role`} name="role" defaultValue={defaults?.role ?? "user"} disabled={roleLocked}>
-            <option value="user">ผู้ใช้งาน</option>
-            <option value="admin">ผู้ดูแลระบบ</option>
+            {USER_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABEL[r]}
+              </option>
+            ))}
           </NativeSelect>
-          {roleLocked && <p className="text-xs text-muted-foreground">เปลี่ยนบทบาทของตัวเองไม่ได้</p>}
+          {roleLocked ? (
+            <p className="text-xs text-muted-foreground">เปลี่ยนบทบาทของตัวเองไม่ได้</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">หัวหน้างานดูและแก้บอร์ดของคนในงานเดียวกันได้</p>
+          )}
         </div>
       </div>
 

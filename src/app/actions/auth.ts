@@ -7,6 +7,7 @@ import { loginUsernameFor } from "@/lib/accounts";
 import { getCurrentProfile } from "@/lib/auth";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { passwordUpdateErrorMessage, validateNewPassword } from "@/lib/password";
+import { mustChangeBeforeUse, toUserRole } from "@/lib/roles";
 import { ADMIN_MUST_CHANGE_PASSWORD, ROUTES, safeNextPath } from "@/lib/routes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -68,8 +69,8 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
     return { error: ACCOUNT_INACTIVE, userId };
   }
 
-  // BR-59: an admin on the default password goes straight to the profile page.
-  if (profile.role === "admin" && profile.must_change_password) {
+  // BR-59 / BR-60: an admin or unit head on the default password goes straight to the profile page.
+  if (mustChangeBeforeUse({ role: toUserRole(profile.role), mustChangePassword: profile.must_change_password })) {
     redirect(`${ROUTES.profile}?reason=${ADMIN_MUST_CHANGE_PASSWORD}`);
   }
   // Other default-password accounts are not blocked; the app shows a warning banner (FR-02).

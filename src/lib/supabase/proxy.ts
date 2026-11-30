@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabasePublicEnv } from "@/lib/env";
+import { mustChangeBeforeUse, toUserRole } from "@/lib/roles";
 import { ADMIN_MUST_CHANGE_PASSWORD, LOGIN_REASON_INACTIVE, ROUTES } from "@/lib/routes";
 import type { Database } from "@/types/database";
 
@@ -88,8 +89,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return redirectTo(ROUTES.home);
   }
 
-  // BR-59: an admin on the default password may only use /profile until they change it.
-  if (profile.role === "admin" && profile.must_change_password && pathname !== ROUTES.profile) {
+  // BR-59 / BR-60: an admin or unit head on the default password may only use /profile until they change it.
+  if (
+    mustChangeBeforeUse({ role: toUserRole(profile.role), mustChangePassword: profile.must_change_password }) &&
+    pathname !== ROUTES.profile
+  ) {
     return redirectTo(ROUTES.profile, { reason: ADMIN_MUST_CHANGE_PASSWORD });
   }
 

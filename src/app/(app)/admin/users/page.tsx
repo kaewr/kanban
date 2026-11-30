@@ -10,6 +10,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { requireAdmin } from "@/lib/auth";
+import { ROLE_LABEL, toUserRole } from "@/lib/roles";
 import { ROUTES } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/server";
 import { CreateUserDialog } from "./create-user-dialog";
@@ -20,8 +21,6 @@ import { UserActions } from "./user-actions";
 export const metadata = { title: "จัดการผู้ใช้ | Kanban Board บันทึกงาน" };
 // Every page reads the session per request, so it cannot be an instant navigation.
 export const instant = false;
-
-const ROLE_LABEL = { admin: "ผู้ดูแลระบบ", user: "ผู้ใช้งาน" } as const;
 
 async function loadData(): Promise<{ users: AdminUserRow[]; units: UnitOption[] }> {
   // Admin session + RLS (admin reads all profiles); no service role needed to list.
@@ -42,7 +41,7 @@ async function loadData(): Promise<{ users: AdminUserRow[]; units: UnitOption[] 
       id: p.id,
       username: p.username,
       displayName: p.display_name,
-      role: p.role === "admin" ? "admin" : "user",
+      role: toUserRole(p.role),
       isActive: p.is_active,
       mustChangePassword: p.must_change_password,
       unitId: p.unit_id,

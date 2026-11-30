@@ -43,7 +43,7 @@ export type TestUser = {
 };
 
 export type TestUserOptions = {
-  role?: "user" | "admin";
+  role?: "user" | "head" | "admin";
   unitId?: string | null;
   position?: string | null;
   /** true = fresh account on DEFAULT_PASSWORD, forced to change it (FR-02). */
