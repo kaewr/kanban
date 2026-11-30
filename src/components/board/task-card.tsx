@@ -265,7 +265,7 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
           data-testid="long-term-hint"
         >
           <LightbulbIcon className="mt-px size-3.5 shrink-0" aria-hidden />
-          กำหนดเสร็จเกิน 30 วัน ลองย้ายไป &ldquo;งานระยะยาว&rdquo;
+          กำหนดเสร็จเกิน 1 สัปดาห์ ลองย้ายไป &ldquo;งานระยะยาว&rdquo;
         </p>
       )}
 

@@ -88,8 +88,9 @@ describe("validateTaskInput (BR-01)", () => {
 
 describe("suggestsLongTerm (BR-07)", () => {
   it("flags short_term tasks due more than 30 days after creation", () => {
-    expect(suggestsLongTerm({ status: "short_term", createdAt: NOW, dueDate: "2026-12-22" })).toBe(true);
-    expect(suggestsLongTerm({ status: "short_term", createdAt: NOW, dueDate: "2026-12-21" })).toBe(false);
+    // Created 21 Nov (Bangkok): more than 7 days -> hint.
+    expect(suggestsLongTerm({ status: "short_term", createdAt: NOW, dueDate: "2026-11-29" })).toBe(true);
+    expect(suggestsLongTerm({ status: "short_term", createdAt: NOW, dueDate: "2026-11-28" })).toBe(false);
     expect(suggestsLongTerm({ status: "long_term", createdAt: NOW, dueDate: "2027-06-01" })).toBe(false);
     expect(suggestsLongTerm({ status: "short_term", createdAt: NOW, dueDate: null })).toBe(false);
   });

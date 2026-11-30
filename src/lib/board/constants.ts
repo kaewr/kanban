@@ -18,7 +18,8 @@ export const PRIORITY_LABEL: Record<TaskPriority, string> = { 1: "สูง", 2:
 export const WIP_LIMIT = 5;
 
 /** BR-07: short_term tasks due later than this many days after creation get a hint. */
-export const SHORT_TERM_MAX_DAYS = 30;
+/** BR-07 (changed 30 Nov 2026: was 30): short-term work should be done within a week. */
+export const SHORT_TERM_MAX_DAYS = 7;
 
 export const TITLE_MAX = 200;
 

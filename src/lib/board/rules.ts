@@ -95,7 +95,7 @@ export function validateTaskInput(input: TaskInput, status: TaskStatus, isNew: b
   return errors;
 }
 
-/** BR-07: short_term task due more than 30 days after creation -> suggest long_term. */
+/** BR-07: short_term task due more than a week (SHORT_TERM_MAX_DAYS) after creation -> suggest long_term. */
 export function suggestsLongTerm(task: Pick<BoardTask, "status" | "dueDate" | "createdAt">): boolean {
   if (task.status !== "short_term" || !task.dueDate) return false;
   return daysBetween(bangkokDate(task.createdAt), task.dueDate) > SHORT_TERM_MAX_DAYS;

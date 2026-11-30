@@ -215,11 +215,11 @@ test.describe("board hints", () => {
     await expect(warning).toHaveCount(0);
   });
 
-  test("BR-07: short-term task due more than 30 days after creation shows a hint", async ({ page, makeUser }) => {
+  test("BR-07: short-term task due more than a week after creation shows a hint", async ({ page, makeUser }) => {
     const user = await makeUser();
     const created = new Date();
-    const due = new Date(created.getTime() + 40 * 86_400_000).toISOString().slice(0, 10);
-    const soon = new Date(created.getTime() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const due = new Date(created.getTime() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const soon = new Date(created.getTime() + 5 * 86_400_000).toISOString().slice(0, 10);
     const [far, near] = await seedTasks(user.id, [
       { title: "ไกล", status: "short_term", dueDate: due, createdAt: created.toISOString() },
       { title: "ใกล้", status: "short_term", dueDate: soon, createdAt: created.toISOString() },
