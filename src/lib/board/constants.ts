@@ -2,7 +2,7 @@ import type { TaskPriority, TaskStatus } from "@/types/domain";
 
 export const BOARD_COLUMNS: readonly { status: TaskStatus; label: string; hint: string }[] = [
   { status: "long_term", label: "งานระยะยาว (ภายในปี)", hint: "Project พัฒนาตนเอง / พัฒนาระบบงาน" },
-  { status: "short_term", label: "งานค้างระยะสั้น", hint: "ควรเสร็จภายใน 30 วัน" },
+  { status: "short_term", label: "งานค้างระยะสั้น", hint: "งานที่ควรเสร็จภายใน 1 สัปดาห์" },
   { status: "in_progress", label: "กำลังทำ", hint: "ลงมือทำอยู่" },
   { status: "review", label: "รอตรวจสอบ", hint: "รอหัวหน้า/ผู้เกี่ยวข้องตรวจ" },
   { status: "done", label: "เสร็จแล้ว", hint: "ปิดงานแล้ว" },
