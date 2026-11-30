@@ -82,6 +82,16 @@ export function BoardFilters({
         <option value="soon">ใกล้ครบกำหนด (3 วัน)</option>
       </NativeSelect>
 
+      {/* FR-33: cards created, moved, finished or changed on this day. */}
+      <Input
+        type="date"
+        aria-label="กรองตามวันที่มีความเคลื่อนไหว"
+        title="งานที่สร้าง ย้าย เสร็จ หรือแก้ไขในวันนี้"
+        className="w-auto"
+        value={filter.day}
+        onChange={(e) => onChange({ ...filter, day: e.target.value })}
+      />
+
       {active && (
         <>
           <span className="text-sm text-muted-foreground tabular-nums" data-testid="filter-count" role="status">

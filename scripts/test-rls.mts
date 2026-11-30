@@ -665,6 +665,45 @@ async function main(): Promise<void> {
       dash.error?.message,
     );
 
+    // FR-33 / BR-61: activity log and the team's day.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
+    const logged = must(
+      await service.from("board_activity").select("actor_id, changes").eq("owner_id", member.id).eq("day", today),
+      "read activity",
+    ) as { actor_id: string; changes: number }[];
+    check("a head's change is logged with the head as actor", logged.some((r) => r.actor_id === head.id && r.changes > 0));
+    const forge = await member.client
+      .from("board_activity")
+      .insert({ owner_id: member.id, actor_id: member.id, day: today, changes: 99 });
+    check("nobody writes board_activity directly", forge.error !== null);
+    const headActivity = new Set(((await c.from("board_activity").select("owner_id")).data ?? []).map((r: { owner_id: string }) => r.owner_id));
+    check("head reads the unit's activity", headActivity.has(member.id));
+    const outsiderActivity = await outsider.client.from("board_activity").select("owner_id").eq("owner_id", member.id);
+    check("others cannot read someone's activity", (outsiderActivity.data ?? []).length === 0);
+
+    type TeamRow = { id: string; status: string };
+    const teamOf = async () =>
+      (((await c.rpc("team_day_status", { p_date: today })).data as { people?: TeamRow[] } | null)?.people ?? []);
+    let team = await teamOf();
+    const ids = team.map((p) => p.id);
+    check(
+      "team day covers the unit only (no admins)",
+      ids.includes(member.id) && ids.includes(head.id) && !ids.includes(outsider.id) && !ids.includes(unitAdmin.id),
+    );
+    const workday = ((await c.rpc("team_day_status", { p_date: today })).data as { workday?: boolean } | null)?.workday;
+    if (workday) {
+      check("a head's edits do not count as the member's own record", team.find((p) => p.id === member.id)?.status === "missing");
+      const own = await member.client.from("tasks").update({ priority: 3 }).eq("id", taskM).select("id");
+      team = await teamOf();
+      check(
+        "the member's own change marks the day as recorded",
+        own.error === null && team.find((p) => p.id === member.id)?.status === "done",
+        own.error?.message,
+      );
+    }
+    const userTeam = (((await outsider.client.rpc("team_day_status", { p_date: today })).data as { people?: TeamRow[] } | null)?.people ?? []);
+    check("a normal user's team day contains only themselves", userTeam.every((p) => p.id === outsider.id));
+
     const memberSees = new Set(((await member.client.from("tasks").select("owner_id")).data ?? []).map((t: { owner_id: string }) => t.owner_id));
     check("a member cannot see other people's tasks in the unit", [...memberSees].every((id) => id === member.id));
 

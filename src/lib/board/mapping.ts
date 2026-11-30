@@ -24,6 +24,7 @@ export function toBoardTask(row: Tables<"tasks">): BoardTask {
     version: row.version,
     isDeleted: row.is_deleted,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
     isNew: false,
     moves: [],
   };

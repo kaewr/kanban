@@ -1,5 +1,6 @@
+import { bangkokDate } from "./dates";
 import { dueState } from "./rules";
-import type { BoardTask } from "./types";
+import type { BoardTask, TaskMove } from "./types";
 import type { TaskPriority } from "@/types/domain";
 
 /** FR-14: board search and filters (client-side only, not saved). */
@@ -8,20 +9,49 @@ export type BoardFilter = {
   categoryId: string; // "" = all
   priority: TaskPriority | 0; // 0 = all
   due: "all" | "overdue" | "soon";
+  /** FR-33: Bangkok date YYYY-MM-DD the task was created, moved, finished or changed; "" = any day. */
+  day: string;
 };
 
-export const EMPTY_FILTER: BoardFilter = { query: "", categoryId: "", priority: 0, due: "all" };
+export const EMPTY_FILTER: BoardFilter = { query: "", categoryId: "", priority: 0, due: "all", day: "" };
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A YYYY-MM-DD value from a URL or input, or "" when it is not a real date. */
+export function parseDayParam(raw: unknown): string {
+  if (typeof raw !== "string" || !DAY_PATTERN.test(raw)) return "";
+  const date = new Date(`${raw}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw ? "" : raw;
+}
 
 export function isFilterActive(filter: BoardFilter): boolean {
   return (
-    filter.query.trim() !== "" || filter.categoryId !== "" || filter.priority !== 0 || filter.due !== "all"
+    filter.query.trim() !== "" ||
+    filter.categoryId !== "" ||
+    filter.priority !== 0 ||
+    filter.due !== "all" ||
+    filter.day !== ""
   );
 }
 
+/** FR-33: did anything happen to the task on this Bangkok day? */
+export function touchedOn(
+  task: Pick<BoardTask, "createdAt" | "completedAt" | "updatedAt">,
+  moves: readonly TaskMove[],
+  day: string,
+): boolean {
+  const stamps = [task.createdAt, task.completedAt, task.updatedAt, ...moves.map((m) => m.movedAt)];
+  return stamps.some((s) => typeof s === "string" && s !== "" && bangkokDate(s) === day);
+}
+
 export function matchesFilter(
-  task: Pick<BoardTask, "title" | "description" | "categoryId" | "priority" | "status" | "dueDate">,
+  task: Pick<
+    BoardTask,
+    "title" | "description" | "categoryId" | "priority" | "status" | "dueDate" | "createdAt" | "completedAt" | "updatedAt"
+  >,
   filter: BoardFilter,
   today: string,
+  moves: readonly TaskMove[] = [],
 ): boolean {
   const query = filter.query.trim().toLocaleLowerCase("th");
   if (query) {
@@ -31,6 +61,7 @@ export function matchesFilter(
   if (filter.categoryId && task.categoryId !== filter.categoryId) return false;
   if (filter.priority && task.priority !== filter.priority) return false;
   if (filter.due !== "all" && dueState(task, today)?.kind !== filter.due) return false;
+  if (filter.day && !touchedOn(task, moves, filter.day)) return false;
   return true;
 }
 

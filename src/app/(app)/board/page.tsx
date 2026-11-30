@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Board } from "@/components/board/board";
 import { requireProfile } from "@/lib/auth";
+import { parseDayParam } from "@/lib/board/filter";
 import { loadBoard, loadBoardOwners } from "@/lib/board/load";
 import { loadTodayNotice } from "@/lib/leave/today";
 import { listPeople } from "@/lib/people";
@@ -12,7 +13,7 @@ export const instant = false;
 
 export default async function BoardPage({ searchParams }: PageProps<"/board">) {
   const profile = await requireProfile();
-  const { year, user } = await searchParams;
+  const { year, user, date } = await searchParams;
   const canManage = managesOthers(profile.role);
 
   // FR-11 / FR-21: admins open any board, unit heads the boards of their unit (RLS returns
@@ -42,6 +43,7 @@ export default async function BoardPage({ searchParams }: PageProps<"/board">) {
       owners={owners}
       todayNotice={todayNotice}
       people={people}
+      initialDay={parseDayParam(date)}
     />
   );
 }

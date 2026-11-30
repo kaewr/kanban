@@ -30,6 +30,7 @@ import {
   pageColumn,
   type BoardFilter,
 } from "@/lib/board/filter";
+import { movesOf } from "@/lib/board/history";
 import { positionBetween } from "@/lib/board/position";
 import { dueState } from "@/lib/board/rules";
 import type { BoardCategory, BoardTask } from "@/lib/board/types";
@@ -67,12 +68,16 @@ export function BoardView({
   categories,
   years,
   titlePresets,
+  initialDay = "",
 }: {
   categories: BoardCategory[];
   years: number[];
   titlePresets: string[];
+  /** FR-33: day filter preset from the link of "ทีมวันนี้" (?date=). */
+  initialDay?: string;
 }) {
   const tasks = useBoardStore((s) => s.tasks);
+  const history = useBoardStore((s) => s.history);
   const snapshot = useBoardStore((s) => s.snapshot);
   const year = useBoardStore((s) => s.year);
   const moveTask = useBoardStore((s) => s.moveTask);
@@ -84,7 +89,7 @@ export function BoardView({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // BR-53: card just moved into "review" without a reviewer -> ask who reviews it.
   const [pickingFor, setPickingFor] = useState<string | null>(null);
-  const [filter, setFilter] = useState<BoardFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useState<BoardFilter>({ ...EMPTY_FILTER, day: initialDay });
   // Cards shown per column; grows by COLUMN_PAGE_SIZE per "แสดงเพิ่ม". Not remembered.
   const [limits, setLimits] = useState<Partial<Record<TaskStatus, number>>>({});
   const limitOf = (status: TaskStatus) => limits[status] ?? COLUMN_PAGE_SIZE;
@@ -112,12 +117,12 @@ export function BoardView({
     const touched = (t: BoardTask) => t.isNew || isTaskChanged(t, snapshot[t.id]);
     return Object.fromEntries(
       TASK_STATUSES.map((s) => {
-        const matching = columns[s].filter((t) => matchesFilter(t, filter, today));
+        const matching = columns[s].filter((t) => matchesFilter(t, filter, today, movesOf(t, history[t.id])));
         if (filtering) return [s, matching];
         return [s, pageColumn(matching, limits[s] ?? COLUMN_PAGE_SIZE, s === "done" ? "latestDone" : "position", touched)];
       }),
     ) as Columns;
-  }, [columns, filter, filtering, today, limits, snapshot]);
+  }, [columns, filter, filtering, today, limits, snapshot, history]);
   const total = TASK_STATUSES.reduce((n, s) => n + columns[s].length, 0);
   const shown = TASK_STATUSES.reduce((n, s) => n + shownColumns[s].length, 0);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_FILTER, isFilterActive, matchesFilter, pageColumn } from "./filter";
+import { EMPTY_FILTER, isFilterActive, matchesFilter, pageColumn, parseDayParam, touchedOn } from "./filter";
 import { dueLabel, dueState } from "./rules";
 
 const today = "2026-11-22";
@@ -10,7 +10,32 @@ const task = {
   priority: 1 as const,
   status: "in_progress" as const,
   dueDate: "2026-11-20",
+  createdAt: "2026-11-18T02:00:00Z",
+  completedAt: null,
+  updatedAt: "2026-11-19T03:00:00Z",
 };
+
+describe("day filter (FR-33)", () => {
+  it("parses only real YYYY-MM-DD dates", () => {
+    expect(parseDayParam("2026-11-30")).toBe("2026-11-30");
+    expect(parseDayParam("2026-02-30")).toBe("");
+    expect(parseDayParam("30/11/2026")).toBe("");
+    expect(parseDayParam(undefined)).toBe("");
+  });
+
+  it("matches the Bangkok day a task was created, changed, finished or moved", () => {
+    const day = (d: string) => ({ ...EMPTY_FILTER, day: d });
+    expect(matchesFilter(task, day("2026-11-18"), today)).toBe(true); // created
+    expect(matchesFilter(task, day("2026-11-19"), today)).toBe(true); // last change
+    expect(matchesFilter(task, day("2026-11-21"), today)).toBe(false);
+    const moves = [{ from: "short_term" as const, to: "in_progress" as const, movedAt: "2026-11-20T18:30:00Z" }];
+    // 18:30 UTC = 01:30 the next day in Bangkok.
+    expect(matchesFilter(task, day("2026-11-21"), today, moves)).toBe(true);
+    expect(matchesFilter(task, day("2026-11-20"), today, moves)).toBe(false);
+    expect(touchedOn({ ...task, completedAt: "2026-11-22T09:00:00Z" }, [], "2026-11-22")).toBe(true);
+    expect(isFilterActive(day("2026-11-22"))).toBe(true);
+  });
+});
 
 describe("dueState (FR-13)", () => {
   it("is overdue before today, soon from today to +3 days, nothing after or when done", () => {

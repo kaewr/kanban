@@ -39,6 +39,49 @@ export type Database = {
           },
         ]
       }
+      board_activity: {
+        Row: {
+          actor_id: string
+          changes: number
+          day: string
+          first_at: string
+          last_at: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          changes?: number
+          day: string
+          first_at?: string
+          last_at?: string
+          owner_id: string
+        }
+        Update: {
+          actor_id?: string
+          changes?: number
+          day?: string
+          first_at?: string
+          last_at?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "board_activity_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "board_activity_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           id: string
@@ -540,6 +583,10 @@ export type Database = {
         Returns: Json
       }
       save_board_changes: { Args: { p_changes: Json }; Returns: Json }
+      team_day_status: {
+        Args: { p_date: string; p_unit_id?: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

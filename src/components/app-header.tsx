@@ -4,6 +4,8 @@ import { BrandMark } from "@/components/brand-mark";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { requireProfile } from "@/lib/auth";
+import { managesOthers, mustChangeBeforeUse } from "@/lib/roles";
+import { countMissingToday } from "@/lib/team/load";
 import { ROUTES } from "@/lib/routes";
 
 function Shell({ children }: { children?: React.ReactNode }) {
@@ -33,12 +35,22 @@ function initials(name: string): string {
 export async function AppHeader() {
   const profile = await requireProfile({ allowMustChange: true }); // header renders on /profile too
 
-  const items: NavItem[] = [
-    { href: ROUTES.board, label: "บอร์ด", icon: "board" },
+  const items: NavItem[] = [{ href: ROUTES.board, label: "บอร์ด", icon: "board" }];
+  // FR-33: unit heads and admins (not while they must change the password first).
+  if (managesOthers(profile.role) && !mustChangeBeforeUse(profile)) {
+    const missing = await countMissingToday();
+    items.push({
+      href: ROUTES.team,
+      label: "ทีมวันนี้",
+      icon: "team",
+      badge: { count: missing, label: `คนที่ยังไม่บันทึกงานวันนี้ ${missing} คน` },
+    });
+  }
+  items.push(
     { href: ROUTES.dashboard, label: "Dashboard", icon: "dashboard" },
     { href: ROUTES.leave, label: "วันลา", icon: "leave" },
     { href: ROUTES.reviews, label: "ตรวจงาน", icon: "reviews" },
-  ];
+  );
   if (profile.role === "admin") {
     items.push({ href: ROUTES.admin, label: "Admin", icon: "admin" });
   }

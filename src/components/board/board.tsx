@@ -22,7 +22,10 @@ export function Board({
   owners,
   todayNotice,
   people,
+  initialDay,
 }: {
+  /** FR-33: preset day filter (?date=), "" for none. */
+  initialDay: string;
   ownerId: string;
   data: BoardData;
   viewer: { id: string; username: string };
@@ -53,7 +56,12 @@ export function Board({
               viewer={viewer}
               ownerId={owner.id}
             />
-            <BoardView categories={data.categories} years={data.years} titlePresets={data.titlePresets} />
+            <BoardView
+              categories={data.categories}
+              years={data.years}
+              titlePresets={data.titlePresets}
+              initialDay={initialDay}
+            />
           </div>
           <BoardDraft ownerId={ownerId} year={data.year} />
         </UnsavedGuard>

@@ -26,6 +26,8 @@ export type BoardTask = {
   version: number;
   isDeleted: boolean;
   createdAt: string;
+  /** Last saved change (any field). Absent for tasks not saved yet. Used by the day filter (FR-33). */
+  updatedAt?: string | null;
   /** Created in this session, not in the database yet. */
   isNew: boolean;
   /** Column changes since the last save (for FR-09 / task_history). */

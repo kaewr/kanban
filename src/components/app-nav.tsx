@@ -1,17 +1,30 @@
 "use client";
 
-import { CalendarOffIcon, ClipboardCheckIcon, KanbanIcon, LayoutDashboardIcon, ShieldIcon, type LucideIcon } from "lucide-react";
+import {
+  CalendarOffIcon,
+  ClipboardCheckIcon,
+  KanbanIcon,
+  LayoutDashboardIcon,
+  ShieldIcon,
+  UsersRoundIcon,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 // Icons are looked up by name: components cannot be passed from the server header.
-const ICONS = { board: KanbanIcon, dashboard: LayoutDashboardIcon, leave: CalendarOffIcon, reviews: ClipboardCheckIcon, admin: ShieldIcon } satisfies Record<
-  string,
-  LucideIcon
->;
+const ICONS = {
+  board: KanbanIcon,
+  team: UsersRoundIcon,
+  dashboard: LayoutDashboardIcon,
+  leave: CalendarOffIcon,
+  reviews: ClipboardCheckIcon,
+  admin: ShieldIcon,
+} satisfies Record<string, LucideIcon>;
 
-export type NavItem = { href: string; label: string; icon: keyof typeof ICONS };
+/** `badge`: a count to draw attention to (FR-33: people who have not recorded today). */
+export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: { count: number; label: string } };
 
 export function AppNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
@@ -36,6 +49,16 @@ export function AppNav({ items }: { items: NavItem[] }) {
             <Icon className="size-4" aria-hidden />
             {/* Icons only on small phones; the label stays for screen readers. */}
             <span className="max-sm:sr-only">{item.label}</span>
+            {item.badge && item.badge.count > 0 && (
+              <span
+                data-testid={`nav-badge-${item.icon}`}
+                title={item.badge.label}
+                className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] leading-5 font-semibold text-white tabular-nums"
+              >
+                {item.badge.count}
+                <span className="sr-only"> {item.badge.label}</span>
+              </span>
+            )}
           </Link>
         );
       })}
