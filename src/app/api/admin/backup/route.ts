@@ -23,7 +23,8 @@ export async function GET() {
       .order("id"),
     supabase.from("leaves").select("*").order("start_date"),
     supabase.from("holidays").select("holiday_date, name, created_at").order("holiday_date"),
-    supabase.from("task_title_presets").select("name, sort_order, created_at").order("sort_order"),
+    // BR-63: id + unit so tasks.title_preset_id can be restored (mapped by name and unit).
+    supabase.from("task_title_presets").select("id, name, unit_id, sort_order, created_at").order("sort_order"),
     supabase.from("task_reviews").select("*").order("requested_at"),
     supabase.from("app_settings").select("fiscal_start_month").maybeSingle(),
   ]);

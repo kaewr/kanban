@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { PRIORITY_LABEL } from "@/lib/board/constants";
 import { EMPTY_FILTER, isFilterActive, type BoardFilter } from "@/lib/board/filter";
+import { filterPresetOptions } from "@/lib/board/presets";
 import type { BoardCategory } from "@/lib/board/types";
+import { usePresetInfo } from "./preset-context";
 import type { TaskPriority } from "@/types/domain";
 
 /** FR-14: search and filters. Kept in memory only; cleared on reload. */
@@ -14,16 +16,21 @@ export function BoardFilters({
   filter,
   onChange,
   categories,
+  usedPresetIds,
   shown,
   total,
 }: {
   filter: BoardFilter;
   onChange: (next: BoardFilter) => void;
   categories: BoardCategory[];
+  /** BR-63: presets of the tasks on this board (shown even if not offered any more). */
+  usedPresetIds: (string | null | undefined)[];
   shown: number;
   total: number;
 }) {
   const active = isFilterActive(filter);
+  const { presets, ownerUnit } = usePresetInfo();
+  const presetOptions = filterPresetOptions(presets, ownerUnit?.id ?? null, usedPresetIds);
 
   return (
     <div role="search" aria-label="ค้นหาและกรองงาน" className="flex flex-wrap items-center gap-2">
@@ -56,6 +63,24 @@ export function BoardFilters({
           </option>
         ))}
       </NativeSelect>
+
+      {presetOptions.length > 0 && (
+        <NativeSelect
+          aria-label="กรองตามหัวข้องาน"
+          // Long preset names must not push the filters onto a second line.
+          className="w-36 truncate"
+          value={filter.presetId}
+          onChange={(e) => onChange({ ...filter, presetId: e.target.value })}
+        >
+          <option value="">ทุกหัวข้องาน</option>
+          <option value="none">ไม่ระบุหัวข้องาน</option>
+          {presetOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
 
       <NativeSelect
         aria-label="กรองตามความสำคัญ"

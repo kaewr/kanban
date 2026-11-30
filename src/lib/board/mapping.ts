@@ -23,6 +23,7 @@ export function toBoardTask(row: Tables<"tasks">): BoardTask {
     durationMinutes: row.duration_minutes,
     version: row.version,
     isDeleted: row.is_deleted,
+    titlePresetId: row.title_preset_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     isNew: false,

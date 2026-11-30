@@ -11,9 +11,11 @@ export type BoardFilter = {
   due: "all" | "overdue" | "soon";
   /** FR-33: Bangkok date YYYY-MM-DD the task was created, moved, finished or changed; "" = any day. */
   day: string;
+  /** BR-63: "" = any, "none" = ไม่ระบุ, otherwise a preset id. */
+  presetId: string;
 };
 
-export const EMPTY_FILTER: BoardFilter = { query: "", categoryId: "", priority: 0, due: "all", day: "" };
+export const EMPTY_FILTER: BoardFilter = { query: "", categoryId: "", priority: 0, due: "all", day: "", presetId: "" };
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -30,7 +32,8 @@ export function isFilterActive(filter: BoardFilter): boolean {
     filter.categoryId !== "" ||
     filter.priority !== 0 ||
     filter.due !== "all" ||
-    filter.day !== ""
+    filter.day !== "" ||
+    filter.presetId !== ""
   );
 }
 
@@ -47,7 +50,16 @@ export function touchedOn(
 export function matchesFilter(
   task: Pick<
     BoardTask,
-    "title" | "description" | "categoryId" | "priority" | "status" | "dueDate" | "createdAt" | "completedAt" | "updatedAt"
+    | "title"
+    | "description"
+    | "categoryId"
+    | "priority"
+    | "status"
+    | "dueDate"
+    | "createdAt"
+    | "completedAt"
+    | "updatedAt"
+    | "titlePresetId"
   >,
   filter: BoardFilter,
   today: string,
@@ -62,6 +74,8 @@ export function matchesFilter(
   if (filter.priority && task.priority !== filter.priority) return false;
   if (filter.due !== "all" && dueState(task, today)?.kind !== filter.due) return false;
   if (filter.day && !touchedOn(task, moves, filter.day)) return false;
+  if (filter.presetId === "none" && task.titlePresetId) return false;
+  if (filter.presetId && filter.presetId !== "none" && task.titlePresetId !== filter.presetId) return false;
   return true;
 }
 

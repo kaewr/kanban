@@ -67,12 +67,10 @@ function columnStatus(id: UniqueIdentifier): TaskStatus | null {
 export function BoardView({
   categories,
   years,
-  titlePresets,
   initialDay = "",
 }: {
   categories: BoardCategory[];
   years: number[];
-  titlePresets: string[];
   /** FR-33: day filter preset from the link of "ทีมวันนี้" (?date=). */
   initialDay?: string;
 }) {
@@ -224,7 +222,14 @@ export function BoardView({
       >
         <div className="mb-3 flex flex-wrap items-start gap-2">
           <div className="min-w-0 flex-1">
-            <BoardFilters filter={filter} onChange={setFilter} categories={categories} shown={shown} total={total} />
+            <BoardFilters
+              filter={filter}
+              onChange={setFilter}
+              categories={categories}
+              usedPresetIds={TASK_STATUSES.flatMap((s) => columns[s].map((t) => t.titlePresetId))}
+              shown={shown}
+              total={total}
+            />
           </div>
           <CardDensityToggle compact={compact} onChange={setCompact} />
         </div>
@@ -277,13 +282,7 @@ export function BoardView({
         </DragOverlay>
       </DndContext>
 
-      <TaskDialog
-        mode={dialog}
-        onClose={() => setDialog(null)}
-        categories={categories}
-        years={years}
-        titlePresets={titlePresets}
-      />
+      <TaskDialog mode={dialog} onClose={() => setDialog(null)} categories={categories} years={years} />
       <DeleteTaskDialog taskId={deletingId} onClose={() => setDeletingId(null)} />
       <ReviewerPickerDialog taskId={pickingFor} onClose={() => setPickingFor(null)} />
     </>

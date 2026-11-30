@@ -7,6 +7,7 @@ import { BoardStoreProvider } from "@/stores/board-store-provider";
 import { BoardToolbar } from "./board-toolbar";
 import { BoardView } from "./board-view";
 import { ForeignBoardBanner } from "./foreign-board-banner";
+import { PresetInfoProvider } from "./preset-context";
 import { ReviewInfoProvider, type ReviewPerson } from "./review-context";
 import { TodayBanner } from "./today-banner";
 import { UnsavedGuard } from "./unsaved-guard";
@@ -43,6 +44,7 @@ export function Board({
   return (
     <BoardStoreProvider init={{ ownerId, year: data.year, tasks: data.tasks, history: data.history }}>
       <ReviewInfoProvider ownerId={ownerId} people={people} comments={data.reviewComments}>
+       <PresetInfoProvider presets={data.titlePresets} ownerUnit={data.ownerUnit}>
         <UnsavedGuard>
           <div className="flex flex-col gap-4">
             {isForeign && <ForeignBoardBanner owner={owner} year={data.year} />}
@@ -56,15 +58,11 @@ export function Board({
               viewer={viewer}
               ownerId={owner.id}
             />
-            <BoardView
-              categories={data.categories}
-              years={data.years}
-              titlePresets={data.titlePresets}
-              initialDay={initialDay}
-            />
+            <BoardView categories={data.categories} years={data.years} initialDay={initialDay} />
           </div>
           <BoardDraft ownerId={ownerId} year={data.year} />
         </UnsavedGuard>
+       </PresetInfoProvider>
       </ReviewInfoProvider>
     </BoardStoreProvider>
   );

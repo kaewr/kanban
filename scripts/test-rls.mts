@@ -65,7 +65,7 @@ async function cleanup(): Promise<void> {
     await service.from("notifications").delete().in("user_id", ids);
     await service.from("task_reviews").delete().in("owner_id", ids);
     await service.from("holidays").delete().eq("name", "rls_test");
-    await service.from("task_title_presets").delete().ilike("name", "rls_test");
+    await service.from("task_title_presets").delete().ilike("name", "rls_test%");
     await service.from("task_history").delete().in("changed_by", ids);
     if (taskIds.length > 0) {
       await service.from("task_history").delete().in("task_id", taskIds);
@@ -710,6 +710,69 @@ async function main(): Promise<void> {
 
     const memberSees = new Set(((await member.client.from("tasks").select("owner_id")).data ?? []).map((t: { owner_id: string }) => t.owner_id));
     check("a member cannot see other people's tasks in the unit", [...memberSees].every((id) => id === member.id));
+
+    // BR-63 / BR-64: unit presets.
+    const headPreset = await c
+      .from("task_title_presets")
+      .insert({ name: "rls_test_head_preset", unit_id: "planning", sort_order: 99 })
+      .select("id")
+      .single();
+    check("head adds a preset to their own unit", headPreset.error === null, headPreset.error?.message);
+    const sharedByHead = await c.from("task_title_presets").insert({ name: "rls_test_shared", unit_id: null, sort_order: 99 });
+    check("head cannot add a shared preset", sharedByHead.error !== null);
+    const otherUnit = await c.from("task_title_presets").insert({ name: "rls_test_other", unit_id: "digital_skills", sort_order: 99 });
+    check("head cannot add a preset to another unit", otherUnit.error !== null);
+    const byMember = await member.client.from("task_title_presets").insert({ name: "rls_test_member", unit_id: "planning", sort_order: 99 });
+    check("a member cannot add presets", byMember.error !== null);
+    const sharedName = (await service.from("task_title_presets").select("name").is("unit_id", null).limit(1).single()).data as { name: string } | null;
+    if (sharedName) {
+      const clash = await c.from("task_title_presets").insert({ name: sharedName.name, unit_id: "planning", sort_order: 99 });
+      check("a unit preset cannot repeat a shared name", clash.error !== null);
+    }
+    const sharedId = (await service.from("task_title_presets").select("id").is("unit_id", null).limit(1).single()).data as { id: string } | null;
+    if (sharedId) {
+      const delShared = await c.from("task_title_presets").delete().eq("id", sharedId.id).select("id");
+      check("head cannot delete a shared preset", (delShared.data ?? []).length === 0);
+    }
+
+    const academicPreset = (await service.from("task_title_presets").select("id").eq("unit_id", "academic").limit(1).maybeSingle()).data as { id: string } | null;
+    const reload = async () =>
+      must(await service.from("tasks").select("*").eq("id", taskM).single(), "reload member task") as {
+        version: number; title: string; category_id: string; priority: number; position: number; status: string;
+        title_preset_id: string | null; updated_at: string;
+      };
+    const savePreset = async (presetId: string | null | undefined) => {
+      const t = await reload();
+      return member.client.rpc("save_board_changes", {
+        p_changes: {
+          tasks: [{
+            op: "update", id: taskM, version: t.version, owner_id: member.id, title: t.title, description: null,
+            status: t.status, category_id: t.category_id, priority: t.priority, year: YEAR, due_date: null,
+            progress: null, position: t.position, started_at: null, completed_at: null, reviewer_id: null,
+            ...(presetId !== undefined ? { title_preset_id: presetId } : {}),
+            moves: [],
+          }],
+        },
+      });
+    };
+    const headPresetId = (headPreset.data as { id: string } | null)?.id ?? null;
+    const okSave = await savePreset(headPresetId);
+    check("a member uses their unit's preset", okSave.error === null && (await reload()).title_preset_id === headPresetId, okSave.error?.message);
+    const keep = await savePreset(undefined);
+    check("a save without the preset key keeps the stored preset", keep.error === null && (await reload()).title_preset_id === headPresetId);
+    if (academicPreset) {
+      const wrong = await savePreset(academicPreset.id);
+      check("a member cannot use another unit's preset", wrong.error !== null && (await reload()).title_preset_id === headPresetId);
+    }
+    // Removing the preset: the task becomes "ไม่ระบุ" and is not otherwise touched.
+    const beforeDelete = await reload();
+    const delOwn = await c.from("task_title_presets").delete().eq("id", headPresetId ?? "").select("id");
+    const afterDelete = await reload();
+    check(
+      "removing a preset clears it from tasks without touching updated_at or version",
+      (delOwn.data ?? []).length === 1 && afterDelete.title_preset_id === null &&
+        afterDelete.updated_at === beforeDelete.updated_at && afterDelete.version === beforeDelete.version,
+    );
 
     // BR-60: no head rights while on the default password.
     must(await service.from("profiles").update({ must_change_password: true }).eq("id", head.id).select("id"), "flag head");

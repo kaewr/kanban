@@ -5,6 +5,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   KanbanIcon,
+  ListChecksIcon,
   MoonIcon,
   UsersRoundIcon,
 } from "lucide-react";
@@ -146,7 +147,17 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
             {team.holiday && ` · ${team.holiday}`}
           </p>
         </div>
-        <TeamFilters date={date} unitId={unitId} units={units} />
+        <div className="flex flex-wrap items-center gap-2">
+          <TeamFilters date={date} unitId={unitId} units={units} />
+          {/* BR-64: heads manage their unit's title presets. */}
+          <Link
+            href={ROUTES.adminTaskTitles}
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-primary hover:bg-muted"
+          >
+            <ListChecksIcon className="size-4" aria-hidden />
+            หัวข้องาน
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -10,7 +10,8 @@ export const ROUTES = {
   adminSettings: "/admin/settings",
   adminBackup: "/admin/backup",
   adminHolidays: "/admin/holidays",
-  adminTaskTitles: "/admin/task-titles",
+  /** BR-64: admins and unit heads (not under /admin, which is admin only). */
+  adminTaskTitles: "/task-titles",
   leaveCalendar: "/leave/calendar",
   reviews: "/reviews",
   team: "/team",

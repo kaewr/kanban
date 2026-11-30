@@ -15,6 +15,7 @@ import {
   PlayIcon,
   PlusCircleIcon,
   TagIcon,
+  BookmarkIcon,
   TimerIcon,
   Trash2Icon,
   TriangleAlertIcon,
@@ -39,6 +40,7 @@ import type { BoardTask } from "@/lib/board/types";
 import { cn } from "@/lib/utils";
 import { useBoardStore } from "@/stores/board-store-provider";
 import type { TaskStatus } from "@/types/domain";
+import { usePresetInfo } from "./preset-context";
 import { useReviewInfo } from "./review-context";
 import { PRIORITY_STYLE, STATUS_STYLE } from "./status-style";
 
@@ -81,6 +83,7 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
   const reviewComment = inReview ? commentOf(task.id) : null;
   const savedHistory = useBoardStore((s) => s.history[task.id]);
   const arrived = arrivedAt(task, savedHistory);
+  const presetName = usePresetInfo().nameOf(task.titlePresetId);
 
   if (compact) {
     return (
@@ -151,6 +154,17 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
+        {/* BR-63: what kind of work this is. */}
+        {presetName && (
+          <span
+            className={cn(chip, "max-w-full bg-brand-gold-soft text-brand-gold ring-brand-gold/25")}
+            data-testid="task-preset"
+            title={`หัวข้องาน: ${presetName}`}
+          >
+            <BookmarkIcon className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{presetName}</span>
+          </span>
+        )}
         <span className={cn(chip, PRIORITY_STYLE[task.priority])}>
           <FlagIcon className="size-3" aria-hidden />
           {PRIORITY_LABEL[task.priority]}

@@ -426,6 +426,7 @@ export type Database = {
           id: string
           name: string
           sort_order: number
+          unit_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -433,14 +434,24 @@ export type Database = {
           id?: string
           name: string
           sort_order?: number
+          unit_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
           sort_order?: number
+          unit_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "task_title_presets_unit_id_fkey"
+            columns: ["unit_id"]
+            isOneToOne: false
+            referencedRelation: "units"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       tasks: {
         Row: {
@@ -461,6 +472,7 @@ export type Database = {
           started_at: string | null
           status: string
           title: string
+          title_preset_id: string | null
           updated_at: string
           version: number
           year: number
@@ -484,6 +496,7 @@ export type Database = {
           started_at?: string | null
           status: string
           title: string
+          title_preset_id?: string | null
           updated_at?: string
           version?: number
           year: number
@@ -506,6 +519,7 @@ export type Database = {
           started_at?: string | null
           status?: string
           title?: string
+          title_preset_id?: string | null
           updated_at?: string
           version?: number
           year?: number
@@ -530,6 +544,13 @@ export type Database = {
             columns: ["reviewer_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_title_preset_id_fkey"
+            columns: ["title_preset_id"]
+            isOneToOne: false
+            referencedRelation: "task_title_presets"
             referencedColumns: ["id"]
           },
         ]
@@ -567,6 +588,7 @@ export type Database = {
       is_active_profile: { Args: { p_id: string }; Returns: boolean }
       is_active_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_head_of_unit: { Args: { p_unit: string }; Returns: boolean }
       is_unit_head_of: { Args: { p_owner: string }; Returns: boolean }
       leave_summary: {
         Args: {

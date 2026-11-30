@@ -26,6 +26,11 @@ export type BoardTask = {
   version: number;
   isDeleted: boolean;
   createdAt: string;
+  /**
+   * BR-63: the task's title preset ("หัวข้องาน"), null = ไม่ระบุ. Undefined only for tasks kept
+   * in a draft from before v1.5.0: the save then leaves the stored value alone.
+   */
+  titlePresetId?: string | null;
   /** Last saved change (any field). Absent for tasks not saved yet. Used by the day filter (FR-33). */
   updatedAt?: string | null;
   /** Created in this session, not in the database yet. */
@@ -49,4 +54,9 @@ export type TaskInput = {
   completedAt: string | null;
   reviewerId: string | null;
   durationMinutes: number | null;
+  /** BR-63: chosen title preset; undefined keeps the current one. */
+  titlePresetId?: string | null;
 };
+
+/** BR-63 / BR-64: a title preset; unitId null = shared by every unit. */
+export type BoardPreset = { id: string; name: string; unitId: string | null; sortOrder: number };

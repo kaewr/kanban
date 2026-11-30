@@ -25,6 +25,8 @@ export type SaveItem =
       completed_at: string | null;
       reviewer_id: string | null;
       duration_minutes: number | null;
+      /** BR-63. Left out when unknown (old draft): the server keeps the stored value. */
+      title_preset_id?: string | null;
       moves: MovePayload[];
     };
 
@@ -54,6 +56,7 @@ export function buildSavePayload(changed: readonly BoardTask[]): SavePayload {
         completed_at: task.completedAt,
         reviewer_id: task.reviewerId,
         duration_minutes: task.durationMinutes,
+        ...(task.titlePresetId !== undefined ? { title_preset_id: task.titlePresetId } : {}),
         moves: task.moves.map((m) => ({ from: m.from, to: m.to, moved_at: m.movedAt })),
       };
     }),

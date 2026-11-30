@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +21,8 @@ import { movesOf } from "@/lib/board/history";
 import { DURATION_MAX, missingDuration, validateTaskInput, type TaskInputErrors } from "@/lib/board/rules";
 import type { BoardCategory, BoardTask, TaskInput, TaskMove } from "@/lib/board/types";
 import { useBoardStore } from "@/stores/board-store-provider";
+import { presetChoices } from "@/lib/board/presets";
+import { usePresetInfo } from "./preset-context";
 import { ReviewerSelect } from "./reviewer-select";
 import type { TaskPriority, TaskStatus } from "@/types/domain";
 
@@ -31,11 +33,9 @@ type Props = {
   onClose: () => void;
   categories: BoardCategory[];
   years: number[];
-  /** BR-51: names to pick from; the title stays editable. */
-  titlePresets: string[];
 };
 
-export function TaskDialog({ mode, onClose, categories, years, titlePresets }: Props) {
+export function TaskDialog({ mode, onClose, categories, years }: Props) {
   const tasks = useBoardStore((s) => s.tasks);
   const task = mode?.kind === "edit" ? tasks[mode.taskId] : undefined;
   const open = mode !== null && (mode.kind === "create" || task !== undefined);
@@ -51,7 +51,6 @@ export function TaskDialog({ mode, onClose, categories, years, titlePresets }: P
             task={task}
             categories={categories}
             years={years}
-            titlePresets={titlePresets}
             onDone={onClose}
           />
         )}
@@ -65,11 +64,10 @@ type FormProps = {
   task: BoardTask | undefined;
   categories: BoardCategory[];
   years: number[];
-  titlePresets: string[];
   onDone: () => void;
 };
 
-function TaskForm({ status, task, categories, years, titlePresets, onDone }: FormProps) {
+function TaskForm({ status, task, categories, years, onDone }: FormProps) {
   const boardYear = useBoardStore((s) => s.year);
   const createTask = useBoardStore((s) => s.createTask);
   const updateTask = useBoardStore((s) => s.updateTask);
@@ -77,8 +75,11 @@ function TaskForm({ status, task, categories, years, titlePresets, onDone }: For
   const [year, setYear] = useState<number>(task?.year ?? boardYear);
   // Instant the dialog opened: "today" defaults keep the real time (BR-01).
   const [openedAt] = useState(() => new Date().toISOString());
-  const titleRef = useRef<HTMLInputElement>(null);
-  const [preset, setPreset] = useState("");
+  // BR-63: the chosen preset is stored with the task ("" = ไม่ระบุ); the title is typed separately.
+  const { presets, ownerUnit } = usePresetInfo();
+  const choices = presetChoices(presets, ownerUnit?.id ?? null, task?.titlePresetId ?? null);
+  const [presetId, setPresetId] = useState(task?.titlePresetId ?? "");
+  const presetName = presets.find((p) => p.id === presetId)?.name;
 
   const isNew = !task;
   const today = bangkokDate(openedAt);
@@ -118,6 +119,8 @@ function TaskForm({ status, task, categories, years, titlePresets, onDone }: For
       completedAt: completed ? dateTimeInputToTimestamp(completed, task?.completedAt ?? openedAt) : null,
       reviewerId: status === "review" ? text("reviewerId") || null : null,
       durationMinutes: status === "done" && duration !== "" ? Number(duration) : null,
+      // An old draft task without a known preset keeps it unless the user picks one.
+      titlePresetId: task?.titlePresetId === undefined && presetId === "" ? undefined : presetId || null,
     };
 
     const found = validateTaskInput(input, status, isNew);
@@ -136,38 +139,48 @@ function TaskForm({ status, task, categories, years, titlePresets, onDone }: For
         <DialogDescription>คอลัมน์: {STATUS_LABEL[status]}</DialogDescription>
       </DialogHeader>
 
-      {titlePresets.length > 0 && (
+      {(choices.unit.length > 0 || choices.shared.length > 0 || choices.extra) && (
         <Field id="task-preset" label="หัวข้องาน">
-          <NativeSelect
-            id="task-preset"
-            value={preset}
-            onChange={(e) => {
-              const name = e.target.value;
-              setPreset(name);
-              // Copies the preset into the title, which stays editable.
-              if (name && titleRef.current) {
-                titleRef.current.value = name;
-                titleRef.current.focus();
-              }
-            }}
-          >
-            <option value="">เลือกหัวข้องาน หรือพิมพ์ชื่องานเองด้านล่าง</option>
-            {titlePresets.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
+          <NativeSelect id="task-preset" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
+            <option value="">ไม่ระบุ</option>
+            {choices.unit.length > 0 && (
+              <optgroup label={`หัวข้อของ${ownerUnit?.name ?? "งาน"}`}>
+                {choices.unit.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {choices.shared.length > 0 && (
+              <optgroup label="หัวข้อกลาง">
+                {choices.shared.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {choices.extra && (
+              <optgroup label="หัวข้อเดิมของงานนี้">
+                <option value={choices.extra.id}>{choices.extra.name}</option>
+              </optgroup>
+            )}
           </NativeSelect>
         </Field>
       )}
 
       <Field id="task-title" label="ชื่องาน" error={errors.title}>
         <Input
-          ref={titleRef}
           id="task-title"
           name="title"
           defaultValue={task?.title}
           maxLength={TITLE_MAX}
+          placeholder={
+            presetName
+              ? `ระบุเรื่องให้ชัด เช่น ${presetName} — วิชา/ชื่อคน/เลขที่หนังสือ`
+              : "ชื่องานสั้น ๆ ที่บอกว่าเป็นงานอะไร"
+          }
           autoFocus
           aria-invalid={Boolean(errors.title)}
           aria-describedby={errors.title ? "task-title-error" : undefined}
