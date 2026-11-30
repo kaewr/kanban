@@ -29,7 +29,13 @@ describe("team day status (FR-33)", () => {
       ],
     });
     expect(day.workday).toBe(true);
-    expect(day.people[0]).toMatchObject({ displayName: "นภัทร", status: "missing", moved: 2, missingStreak: 3 });
+    expect(day.people[0]).toMatchObject({
+      displayName: "นภัทร",
+      status: "missing",
+      moved: 2,
+      missingStreak: 3,
+      yearType: "fiscal", // missing -> default
+    });
     expect(day.people[0]!.strip.map((s) => s.status)).toEqual(["done", "missing"]);
     expect(day.people[0]!.stale[0]).toEqual({ id: "t1", title: "งานค้าง", status: "review", idleDays: 2 });
     expect(parseTeamDay(null)).toMatchObject({ people: [], staleDays: { inProgress: 3, review: 2 } });

@@ -701,6 +701,10 @@ async function main(): Promise<void> {
         own.error?.message,
       );
     }
+    const badge = (await c.rpc("team_missing_count", { p_date: today })).data as number | null;
+    const missingNow = (await teamOf()).filter((p) => p.status === "missing").length;
+    check("menu badge count equals the missing people of the team day", badge === missingNow, `${badge} vs ${missingNow}`);
+
     const userTeam = (((await outsider.client.rpc("team_day_status", { p_date: today })).data as { people?: TeamRow[] } | null)?.people ?? []);
     check("a normal user's team day contains only themselves", userTeam.every((p) => p.id === outsider.id));
 

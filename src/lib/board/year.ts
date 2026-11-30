@@ -27,6 +27,11 @@ export function currentBoardYear(settings: YearSettings, now: Date = new Date())
   return year;
 }
 
+/** The board year a Bangkok date (YYYY-MM-DD) belongs to (FR-33 links to a day on a board). */
+export function boardYearOfDay(day: string, settings: YearSettings): number {
+  return currentBoardYear(settings, new Date(`${day}T12:00:00+07:00`));
+}
+
 export function yearLabel(year: number, yearType: YearType): string {
   return yearType === "fiscal" ? `ปีงบประมาณ ${year}` : `พ.ศ. ${year}`;
 }

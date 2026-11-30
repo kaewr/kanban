@@ -12,11 +12,15 @@ export const loadTeamDay = cache(async (date: string, unitId: string | null): Pr
   return parseTeamDay(data);
 });
 
-/** Menu badge: people who have not recorded anything today. Never breaks the header. */
+/**
+ * Menu badge: people who have not recorded anything today. Uses the light
+ * team_missing_count() (runs on every page). Never breaks the header.
+ */
 export async function countMissingToday(): Promise<number> {
   try {
-    const day = await loadTeamDay(bangkokDate(new Date()), null);
-    return day.people.filter((p) => p.status === "missing").length;
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("team_missing_count", { p_date: bangkokDate(new Date()) });
+    return error || typeof data !== "number" ? 0 : data;
   } catch {
     return 0;
   }

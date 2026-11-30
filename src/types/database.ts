@@ -587,6 +587,7 @@ export type Database = {
         Args: { p_date: string; p_unit_id?: string }
         Returns: Json
       }
+      team_missing_count: { Args: { p_date: string }; Returns: number }
     }
     Enums: {
       [_ in never]: never

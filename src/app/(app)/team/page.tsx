@@ -16,6 +16,7 @@ import { requireProfile } from "@/lib/auth";
 import { STATUS_LABEL } from "@/lib/board/constants";
 import { bangkokDate, formatThaiWeekdayDate } from "@/lib/board/dates";
 import { parseDayParam } from "@/lib/board/filter";
+import { boardYearOfDay } from "@/lib/board/year";
 import { LEAVE_LABEL, LEAVE_TYPES, type LeaveType } from "@/lib/leave/rules";
 import { managesOthers } from "@/lib/roles";
 import { boardHref, ROUTES } from "@/lib/routes";
@@ -114,9 +115,13 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
   const today = bangkokDate(new Date());
   const date = parseDayParam(params.date) || today;
 
-  const units = isAdmin
-    ? ((await (await createClient()).from("units").select("id, name").order("sort_order")).data ?? [])
-    : null;
+  const supabase = await createClient();
+  const [unitsRes, settingsRes] = await Promise.all([
+    isAdmin ? supabase.from("units").select("id, name").order("sort_order") : Promise.resolve(null),
+    supabase.from("app_settings").select("fiscal_start_month").maybeSingle(),
+  ]);
+  const units = unitsRes?.data ?? null;
+  const fiscalStartMonth = settingsRes.data?.fiscal_start_month ?? 10;
   const unitId = isAdmin && typeof params.unit === "string" && units?.some((u) => u.id === params.unit) ? params.unit : "";
 
   const team = await loadTeamDay(date, unitId || null);
@@ -221,7 +226,12 @@ export default async function TeamPage({ searchParams }: PageProps<"/team">) {
                     </TableCell>
                     <TableCell>
                       <Link
-                        href={boardHref({ user: p.id === profile.id ? undefined : p.username, date })}
+                        href={boardHref({
+                          user: p.id === profile.id ? undefined : p.username,
+                          // The board shows one year: open the one this day belongs to (BR-31).
+                          year: boardYearOfDay(date, { yearType: p.yearType, fiscalStartMonth }),
+                          date,
+                        })}
                         className="inline-flex items-center gap-1 text-sm whitespace-nowrap text-primary underline-offset-4 hover:underline"
                         aria-label={`ดูบอร์ดของ ${p.displayName}`}
                       >

@@ -69,7 +69,7 @@ test.describe("FR-33 ทีมวันนี้", () => {
 
     // "ดูบอร์ด" opens the member's board with that day's filter set.
     await row(page, recorded.displayName).getByRole("link", { name: `ดูบอร์ดของ ${recorded.displayName}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/board\\?user=${recorded.username}&date=${day}$`));
+    await expect(page).toHaveURL(new RegExp(`/board\\?user=${recorded.username}&year=\\d{4}&date=${day}$`));
     await expect(page.getByLabel("กรองตามวันที่มีความเคลื่อนไหว")).toHaveValue(day);
   });
 

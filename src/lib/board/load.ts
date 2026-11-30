@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { YearType } from "@/types/domain";
+import { toUserRole } from "@/lib/roles";
+import type { UserRole, YearType } from "@/types/domain";
 import { toBoardTask } from "./mapping";
 import type { BoardCategory, BoardTask, TaskMove } from "./types";
 import { currentBoardYear, parseYearParam, yearOptions } from "./year";
@@ -27,6 +28,7 @@ export type BoardOwner = {
   unitId?: string | null;
   unitName?: string | null;
   isActive?: boolean;
+  role?: UserRole;
 };
 
 /** FR-11: every account an admin can open, active first. RLS returns only the caller's row for non-admins. */
@@ -34,7 +36,7 @@ export async function loadBoardOwners(): Promise<BoardOwner[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, username, display_name, position, is_active, unit_id, units(name)")
+    .select("id, username, display_name, position, is_active, role, unit_id, units(name)")
     .order("is_active", { ascending: false })
     .order("display_name");
   if (error) throw new Error("โหลดรายชื่อผู้ใช้ไม่สำเร็จ");
@@ -46,6 +48,7 @@ export async function loadBoardOwners(): Promise<BoardOwner[]> {
     unitId: p.unit_id,
     unitName: p.units?.name ?? null,
     isActive: p.is_active,
+    role: toUserRole(p.role),
   }));
 }
 

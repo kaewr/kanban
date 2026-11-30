@@ -1,5 +1,5 @@
 // FR-33 "ทีมวันนี้": typed view of team_day_status() (BR-61, BR-62).
-import type { TaskStatus } from "@/types/domain";
+import type { TaskStatus, YearType } from "@/types/domain";
 
 /** done = recorded, missing = working day without a record, leave = on leave, off = weekend / holiday. */
 export type DayMark = "done" | "missing" | "leave" | "off";
@@ -12,6 +12,8 @@ export type TeamPerson = {
   displayName: string;
   unitId: string | null;
   unitName: string | null;
+  /** BR-31: the person's own year type, to open their board in the right year. */
+  yearType: YearType;
   status: DayMark;
   leaveType: string | null;
   lastAt: string | null;
@@ -56,6 +58,7 @@ export function parseTeamDay(raw: unknown): TeamDay {
         displayName: str(o.display_name) ?? "",
         unitId: str(o.unit_id),
         unitName: str(o.unit_name),
+        yearType: o.year_type === "calendar" ? "calendar" : "fiscal",
         status: mark(o.status),
         leaveType: str(o.leave_type),
         lastAt: str(o.last_at),

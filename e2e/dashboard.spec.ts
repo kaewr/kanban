@@ -93,3 +93,21 @@ test.describe("FR-16 dashboard", () => {
     expect(data).toMatchObject({ totals: { open: 0 }, people: [] });
   });
 });
+
+test("admin accounts without tasks this year are left out of the per-person table and picker", async ({ page, makeUser }) => {
+  const admin = await makeUser({ role: "admin" });
+  const busyAdmin = await makeUser({ role: "admin" });
+  const user = await makeUser();
+  await seedTasks(busyAdmin.id, [{ title: "งานของ admin ที่ทำงานด้วย", status: "short_term" }]);
+  await seedTasks(user.id, [{ title: "งานของผู้ใช้", status: "short_term" }]);
+
+  await loginAs(page, admin);
+  await gotoReady(page, "/dashboard");
+  const table = page.getByTestId("people-table");
+  await expect(table.locator(`tr[data-person="${user.displayName}"]`)).toBeVisible();
+  await expect(table.locator(`tr[data-person="${busyAdmin.displayName}"]`)).toBeVisible();
+  await expect(table.locator(`tr[data-person="${admin.displayName}"]`)).toHaveCount(0);
+  const picker = page.getByLabel("บุคคล");
+  await expect(picker.locator(`option[value="${busyAdmin.id}"]`)).toHaveCount(1);
+  await expect(picker.locator(`option[value="${admin.id}"]`)).toHaveCount(0);
+});

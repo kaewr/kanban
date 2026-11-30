@@ -167,6 +167,21 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       ])
     : [null, null];
   const units = unitsRes?.data ?? null;
+
+  // Admin accounts (system admin, dean's office) are listed only when they have tasks this year.
+  const adminIds = (owners ?? []).filter((o) => o.role === "admin").map((o) => o.id);
+  const adminsWithTasks = new Set<string>();
+  if (adminIds.length > 0) {
+    const { data: rows } = await supabase
+      .from("tasks")
+      .select("owner_id")
+      .eq("year", year)
+      .eq("is_deleted", false)
+      .in("owner_id", adminIds);
+    for (const r of rows ?? []) adminsWithTasks.add(r.owner_id);
+  }
+  const people = owners?.filter((o) => o.role !== "admin" || adminsWithTasks.has(o.id)) ?? null;
+
   const unitId = isAdmin && typeof params.unit === "string" && units?.some((u) => u.id === params.unit) ? params.unit : "";
   const userId = seesTeam && typeof params.user === "string" && owners?.some((o) => o.id === params.user) ? params.user : "";
 
@@ -219,7 +234,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           unitId={unitId}
           userId={userId}
           units={units}
-          people={owners?.map((o) => ({ id: o.id, name: o.displayName, unitId: o.unitId })) ?? null}
+          people={people?.map((o) => ({ id: o.id, name: o.displayName, unitId: o.unitId })) ?? null}
         />
       </div>
 

@@ -90,7 +90,7 @@ set search_path = ''
 as $$
   with
   people as (
-    select p.id, p.username, p.display_name, p.unit_id, u.name as unit_name,
+    select p.id, p.username, p.display_name, p.unit_id, u.name as unit_name, p.year_type,
            (p.created_at at time zone 'Asia/Bangkok')::date as joined
     from public.profiles p
     left join public.units u on u.id = p.unit_id
@@ -204,6 +204,7 @@ as $$
         'display_name', pe.display_name,
         'unit_id', pe.unit_id,
         'unit_name', pe.unit_name,
+        'year_type', pe.year_type,
         'status', today.status,
         'leave_type', today.leave_type,
         'last_at', co.last_at,
@@ -239,3 +240,45 @@ $$;
 
 revoke all on function public.team_day_status(date, text) from public, anon;
 grant execute on function public.team_day_status(date, text) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Menu badge (BR-61): how many people the caller may see have not recorded anything on
+-- p_date. Same rules as the status 'missing' of team_day_status() for that one day,
+-- without the history window, so it is cheap enough to run on every page.
+-- ---------------------------------------------------------------------------
+create or replace function public.team_missing_count(p_date date)
+returns integer
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select case
+    when extract(isodow from p_date) >= 6
+      or exists (select 1 from public.holidays h where h.holiday_date = p_date) then 0
+    else (
+      select count(*)::integer
+      from public.profiles p
+      where p.is_active
+        and p.role <> 'admin'
+        and not exists (
+          select 1 from public.leaves l
+          where l.owner_id = p.id and not l.is_deleted and p_date between l.start_date and l.end_date
+        )
+        and not exists (
+          select 1 from public.board_activity a
+          where a.owner_id = p.id and a.actor_id = p.id and a.day = p_date
+        )
+        and not exists (
+          select 1 from public.task_history h
+          join public.tasks t on t.id = h.task_id
+          where h.changed_by = p.id and t.owner_id = p.id
+            and h.changed_at >= (p_date::timestamp at time zone 'Asia/Bangkok')
+            and h.changed_at < ((p_date + 1)::timestamp at time zone 'Asia/Bangkok')
+        )
+    )
+  end;
+$$;
+
+revoke all on function public.team_missing_count(date) from public, anon;
+grant execute on function public.team_missing_count(date) to authenticated;

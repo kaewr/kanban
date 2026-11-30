@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { currentBoardYear, fiscalRangeLabel, parseYearParam, yearDateRange, yearOptions } from "./year";
+import { boardYearOfDay, currentBoardYear, fiscalRangeLabel, parseYearParam, yearDateRange, yearOptions } from "./year";
+
+describe("boardYearOfDay (FR-33)", () => {
+  const fiscal = { yearType: "fiscal" as const, fiscalStartMonth: 10 };
+  const calendar = { yearType: "calendar" as const, fiscalStartMonth: 10 };
+  it("puts a day in the fiscal or calendar year of its owner", () => {
+    expect(boardYearOfDay("2026-09-30", fiscal)).toBe(2569);
+    expect(boardYearOfDay("2026-10-01", fiscal)).toBe(2570);
+    expect(boardYearOfDay("2026-10-01", calendar)).toBe(2569);
+    expect(boardYearOfDay("2027-01-01", calendar)).toBe(2570);
+  });
+});
 
 // Instants are given in UTC; the board uses Asia/Bangkok (UTC+7).
 const at = (iso: string) => new Date(iso);
