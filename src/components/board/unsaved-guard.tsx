@@ -58,6 +58,7 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
 
       event.preventDefault();
       event.stopPropagation();
+      setMessage(null); // a link keeps the draft: the usual text, not a logout's
       setPending(() => () => router.push(`${url.pathname}${url.search}${url.hash}`));
     };
 

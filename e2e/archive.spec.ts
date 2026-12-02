@@ -85,6 +85,10 @@ test("the account menu leads to the archive and the profile, and logging out ask
   await expect(confirm).toContainText("ถ้าออกจากระบบตอนนี้การเปลี่ยนแปลงจะหายไป");
   await confirm.getByRole("button", { name: "อยู่ต่อ" }).click();
   await expect(page).toHaveURL(/\/board/);
+  // v1.7.1: a link afterwards shows the usual text (the draft is kept), not the logout one.
+  await page.getByRole("navigation").getByRole("link", { name: "Dashboard" }).click();
+  await expect(confirm).toContainText("จะถูกเก็บเป็นร่างในเครื่องนี้");
+  await confirm.getByRole("button", { name: "อยู่ต่อ" }).click();
 
   await page.getByRole("button", { name: "บันทึก", exact: true }).click();
   await expect(unsavedCount(page)).toHaveText("บันทึกแล้ว");
