@@ -21,7 +21,7 @@ test.describe("FR-07 / FR-12 board and years", () => {
     await seedTasks(user.id, [
       { title: "งานสั้น", status: "short_term" },
       { title: "งานกำลังทำ", status: "in_progress", startedAt: new Date().toISOString() },
-      { title: "งานปีก่อน", status: "done", year: year - 1, startedAt: "2025-01-02T00:00:00Z", completedAt: "2025-01-03T00:00:00Z" },
+      { title: "งานปีก่อน", status: "long_term", year: year - 1 },
     ]);
     await seedTasks(other.id, [{ title: "งานของคนอื่น", status: "short_term" }]);
 
@@ -38,7 +38,7 @@ test.describe("FR-07 / FR-12 board and years", () => {
     // FR-12: switch year.
     await page.getByLabel("เลือกปี").selectOption(String(year - 1));
     await expect(page).toHaveURL(new RegExp(`/board\\?year=${year - 1}$`));
-    await expect(cardByTitle(column(page, "done"), "งานปีก่อน")).toBeVisible();
+    await expect(cardByTitle(column(page, "long_term"), "งานปีก่อน")).toBeVisible();
     await expect(cardByTitle(page, "งานสั้น")).toHaveCount(0);
   });
 });
@@ -106,6 +106,9 @@ test.describe("FR-07 create / edit / delete", () => {
     const { data } = await service().from("tasks").select("duration_minutes").eq("owner_id", user.id).single();
     expect(data?.duration_minutes).toBe(90);
 
+    // Finished more than 7 days ago -> in the archive after saving (FR-36); search finds it.
+    await expect(created).toHaveCount(0);
+    await page.getByLabel("ค้นหางาน").fill("บันทึกย้อนหลัง");
     // Still required afterwards (BR-57, 2 Dec 2026): can be changed but not cleared.
     await created.click();
     const edit = page.getByRole("dialog");

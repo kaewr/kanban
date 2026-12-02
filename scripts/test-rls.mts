@@ -510,7 +510,7 @@ async function main(): Promise<void> {
     check("creating straight in done needs minutes", missing.error !== null);
     const bad = await a.client.rpc("save_board_changes", { p_changes: { tasks: [item("create", "done", 0)] } });
     check("minutes must be at least 1", bad.error !== null);
-    // Fix 24 Nov 2026: added in another column and dragged to done before saving -> no minutes needed.
+    // BR-57 changed 2 Dec 2026: added in another column and dragged to done before saving -> minutes needed too.
     const movedId = randomUUID();
     const moved = await a.client.rpc("save_board_changes", {
       p_changes: {
@@ -523,7 +523,11 @@ async function main(): Promise<void> {
         }],
       },
     });
-    check("a task created elsewhere and moved to done saves without minutes", moved.error === null, moved.error?.message);
+    check(
+      "a task created elsewhere and moved to done needs minutes too",
+      (moved.error?.message ?? "").includes("กรุณากรอกเวลาที่ใช้"),
+      moved.error?.message,
+    );
     check("the direct-to-done error names the task", (missing.error?.message ?? "").includes("งานเสร็จย้อนหลัง"), missing.error?.message);
     const ok = await a.client.rpc("save_board_changes", { p_changes: { tasks: [item("create", "done", 45)] } });
     const saved = must(await service.from("tasks").select("duration_minutes, version").eq("id", id).single(), "read") as {

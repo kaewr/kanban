@@ -17,6 +17,8 @@ export const ROUTES = {
   team: "/team",
   changelog: "/changelog",
   profile: "/profile",
+  /** FR-36: finished work older than the board's last 7 days. */
+  archive: "/archive",
 } as const;
 
 export const LOGIN_REASON_INACTIVE = "inactive";
@@ -34,6 +36,15 @@ export function boardHref({ user, year, date }: { user?: string; year?: number; 
   if (date) params.set("date", date);
   const query = params.toString();
   return query ? `${ROUTES.board}?${query}` : ROUTES.board;
+}
+
+/** FR-36 archive URL; `user` is left out for the viewer's own archive. */
+export function archiveHref({ user, year }: { user?: string; year?: number }): string {
+  const params = new URLSearchParams();
+  if (user) params.set("user", user);
+  if (year !== undefined) params.set("year", String(year));
+  const query = params.toString();
+  return query ? `${ROUTES.archive}?${query}` : ROUTES.archive;
 }
 
 /** Accept only same-origin relative paths to prevent open redirects. */

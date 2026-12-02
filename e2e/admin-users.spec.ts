@@ -178,7 +178,7 @@ test.describe("role, name, unit and position", () => {
     await expect(userPage.getByTestId("profile-org")).toContainText("นักวิชาการคอมพิวเตอร์");
     await expect(userPage.getByTestId("profile-org")).toContainText("งานพัฒนาทักษะดิจิทัล");
     await expect(userPage.getByRole("navigation").getByRole("link", { name: "Admin" })).toBeVisible();
-    await expect(userPage.getByRole("link", { name: newName })).toBeVisible();
+    await expect(userPage.getByTestId("user-menu")).toContainText(newName);
 
     await page.getByRole("button", { name: `แก้ไข ${newName}` }).click();
     await dialog(page).getByLabel("บทบาท").selectOption("user");

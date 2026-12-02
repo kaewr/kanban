@@ -42,7 +42,7 @@ test.describe("FR-01 login", () => {
     await expect(page).toHaveURL(/\/login/);
 
     await loginAs(page, user);
-    await expect(page.getByRole("link", { name: user.displayName })).toBeVisible();
+    await expect(page.getByTestId("user-menu")).toContainText(user.displayName);
     await expect(page.locator("body")).not.toContainText("@kanban.local");
     await expect(page.locator("body")).not.toContainText(user.username);
   });

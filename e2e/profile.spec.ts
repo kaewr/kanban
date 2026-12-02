@@ -28,7 +28,7 @@ test("user edits own name and year type; unit and position stay read-only", asyn
   await page.getByRole("radio", { name: /ปี พ\.ศ\./ }).check();
   await page.getByRole("button", { name: "บันทึก" }).click();
   await expect(formMessage(page).first()).toHaveText("บันทึกข้อมูลแล้ว");
-  await expect(page.getByRole("link", { name: newName })).toBeVisible(); // header
+  await expect(page.getByTestId("user-menu")).toContainText(newName); // header
 
   expect(await getProfile(user.username)).toMatchObject({
     display_name: newName,

@@ -47,6 +47,7 @@ import { CardDensityToggle } from "./card-density-toggle";
 import { useCardDensity } from "./use-card-density";
 import { useColumnSort } from "./use-column-sort";
 import { sortColumn } from "@/lib/board/sort";
+import { isArchivedDone } from "@/lib/board/archive";
 
 type Columns = Record<TaskStatus, BoardTask[]>;
 
@@ -71,11 +72,14 @@ export function BoardView({
   categories,
   years,
   initialDay = "",
+  archiveHref,
 }: {
   categories: BoardCategory[];
   years: number[];
   /** FR-33: day filter preset from the link of "ทีมวันนี้" (?date=). */
   initialDay?: string;
+  /** FR-36: where finished work older than 7 days is listed. */
+  archiveHref: string;
 }) {
   const tasks = useBoardStore((s) => s.tasks);
   const history = useBoardStore((s) => s.history);
@@ -129,13 +133,23 @@ export function BoardView({
           sort,
           (t) => history[t.id],
         );
-        if (filtering) return [s, matching];
+        if (filtering) return [s, matching]; // FR-14: filters find archived work too
+        // FR-36: older finished work is in the archive, unless touched and not saved yet.
+        const onBoard = s === "done" ? matching.filter((t) => !isArchivedDone(t, today) || touched(t)) : matching;
         // Sorted by date: the first cards of that order. Otherwise "เสร็จแล้ว" keeps the latest finished.
         const pick = s === "done" && sort === "position" ? "latestDone" : "position";
-        return [s, pageColumn(matching, limits[s] ?? COLUMN_PAGE_SIZE, pick, touched)];
+        return [s, pageColumn(onBoard, limits[s] ?? COLUMN_PAGE_SIZE, pick, touched)];
       }),
     ) as Columns;
   }, [columns, filter, filtering, today, limits, snapshot, history, sorts]);
+  // FR-36: done tasks kept off the board (in the archive) while no filter is on.
+  const archivedCount = useMemo(
+    () =>
+      filtering
+        ? 0
+        : columns.done.filter((t) => isArchivedDone(t, today) && !t.isNew && !isTaskChanged(t, snapshot[t.id])).length,
+    [columns, filtering, today, snapshot],
+  );
   const total = TASK_STATUSES.reduce((n, s) => n + columns[s].length, 0);
   const shown = TASK_STATUSES.reduce((n, s) => n + shownColumns[s].length, 0);
 
@@ -273,7 +287,8 @@ export function BoardView({
               label={column.label}
               hint={column.hint}
               tasks={shownColumns[column.status]}
-              totalCount={columns[column.status].length}
+              totalCount={columns[column.status].length - (column.status === "done" ? archivedCount : 0)}
+              archive={column.status === "done" && archivedCount > 0 ? { count: archivedCount, href: archiveHref } : null}
               today={today}
               dropTarget={activeId !== null && overStatus === column.status}
               snapshot={snapshot}
@@ -289,7 +304,10 @@ export function BoardView({
                 filtering
                   ? null
                   : {
-                      hidden: columns[column.status].length - shownColumns[column.status].length,
+                      hidden:
+                        columns[column.status].length -
+                        (column.status === "done" ? archivedCount : 0) -
+                        shownColumns[column.status].length,
                       canCollapse: limitOf(column.status) > COLUMN_PAGE_SIZE,
                       onMore: () =>
                         setLimits((l) => ({ ...l, [column.status]: limitOf(column.status) + COLUMN_PAGE_SIZE })),

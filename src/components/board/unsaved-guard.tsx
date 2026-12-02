@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { changedTasks } from "@/lib/board/changes";
+import { LEAVE_REQUEST_EVENT, type LeaveRequestDetail } from "@/lib/leave-request";
 import { useBoardStore } from "@/stores/board-store-provider";
 
 type ConfirmLeave = (proceed: () => void) => void;
@@ -34,6 +35,7 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
   const dirty = useBoardStore((s) => changedTasks(s.tasks, s.snapshot).length > 0);
   const [pending, setPending] = useState<(() => void) | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!dirty) return;
@@ -59,17 +61,29 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
       setPending(() => () => router.push(`${url.pathname}${url.search}${url.hash}`));
     };
 
+    const onLeaveRequest = (event: Event) => {
+      const detail = (event as CustomEvent<LeaveRequestDetail>).detail;
+      event.preventDefault();
+      setMessage(detail.message ?? null);
+      setPending(() => detail.proceed);
+    };
+
     window.addEventListener("beforeunload", onBeforeUnload);
     document.addEventListener("click", onClick, true);
+    window.addEventListener(LEAVE_REQUEST_EVENT, onLeaveRequest);
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
       document.removeEventListener("click", onClick, true);
+      window.removeEventListener(LEAVE_REQUEST_EVENT, onLeaveRequest);
     };
   }, [dirty, router]);
 
   const confirmLeave = useCallback<ConfirmLeave>(
     (proceed) => {
-      if (dirty) setPending(() => proceed);
+      if (dirty) {
+        setMessage(null);
+        setPending(() => proceed);
+      }
       else proceed();
     },
     [dirty],
@@ -83,7 +97,8 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
           <DialogHeader>
             <DialogTitle>ยังไม่ได้บันทึก</DialogTitle>
             <DialogDescription>
-              มีรายการที่ยังไม่บันทึก ถ้าออกตอนนี้การเปลี่ยนแปลงจะถูกเก็บเป็นร่างในเครื่องนี้ และกู้คืนได้เมื่อกลับมาที่บอร์ด
+              {message ??
+                "มีรายการที่ยังไม่บันทึก ถ้าออกตอนนี้การเปลี่ยนแปลงจะถูกเก็บเป็นร่างในเครื่องนี้ และกู้คืนได้เมื่อกลับมาที่บอร์ด"}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -3,6 +3,7 @@ import { AppNav, type NavItem } from "@/components/app-nav";
 import { BrandMark } from "@/components/brand-mark";
 import { NotificationBell } from "@/components/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { UserMenu } from "@/components/user-menu";
 import { requireProfile } from "@/lib/auth";
 import { managesOthers, mustChangeBeforeUse } from "@/lib/roles";
 import { countMissingToday } from "@/lib/team/load";
@@ -60,19 +61,7 @@ export async function AppHeader() {
       <AppNav items={items} />
       <ThemeToggle className="ml-auto" />
       <NotificationBell />
-      <Link
-        href={ROUTES.profile}
-        className="flex min-w-0 items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm transition-colors hover:bg-muted"
-        title="โปรไฟล์"
-      >
-        <span
-          aria-hidden
-          className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-gold-soft text-xs font-semibold text-brand-gold ring-1 ring-brand-gold/30"
-        >
-          {initials(profile.displayName)}
-        </span>
-        <span className="hidden max-w-36 truncate md:inline">{profile.displayName}</span>
-      </Link>
+      <UserMenu displayName={profile.displayName} initials={initials(profile.displayName)} />
     </Shell>
   );
 }

@@ -215,7 +215,8 @@ test.describe("FR-10 leave warnings and drafts", () => {
     await moveWithMenu(page, "ร่างลับ", "กำลังทำ");
     await page.waitForTimeout(800);
 
-    await page.getByRole("link", { name: user.displayName }).click();
+    await page.getByTestId("user-menu").click();
+    await page.getByRole("menuitem", { name: "ข้อมูลผู้ใช้" }).click();
     await page.getByRole("dialog", { name: "ยังไม่ได้บันทึก" }).getByRole("button", { name: "ออกโดยไม่บันทึก" }).click();
     await expect(page).toHaveURL(/\/profile$/);
     expect(await page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith("kanban:draft:")))).toBe(true);

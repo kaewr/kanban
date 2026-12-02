@@ -2,7 +2,8 @@
 
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowDownUpIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
+import { ArchiveIcon, ArrowDownUpIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -50,6 +51,8 @@ type Props = {
   /** FR-35 order of this column. */
   sort: ColumnSort;
   onSort: (sort: ColumnSort) => void;
+  /** FR-36 ("เสร็จแล้ว"): finished work older than 7 days, listed in the archive. */
+  archive?: { count: number; href: string } | null;
 };
 
 /** FR-35: how the cards of this column are ordered. Highlighted while not the dragged order. */
@@ -106,6 +109,7 @@ export function BoardColumn({
   compact,
   sort,
   onSort,
+  archive = null,
 }: Props) {
   // The whole column (header included) accepts drops.
   const { setNodeRef } = useDroppable({ id: `${COLUMN_ID_PREFIX}${status}` });
@@ -192,6 +196,21 @@ export function BoardColumn({
             ))}
           </ol>
         </SortableContext>
+
+        {archive && (
+          <div className="px-2 pb-2">
+            <Link
+              href={archive.href}
+              className="flex items-center gap-1.5 rounded-lg bg-background/50 px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-background/80 hover:text-foreground"
+              data-testid="column-archive-link"
+            >
+              <ArchiveIcon className="size-3.5 shrink-0" aria-hidden />
+              <span>
+                งานเสร็จเกิน 7 วัน <span className="font-semibold tabular-nums">{archive.count}</span> งาน อยู่ในคลังงานเสร็จ
+              </span>
+            </Link>
+          </div>
+        )}
 
         {paging && (paging.hidden > 0 || paging.canCollapse) && (
           <div className="flex flex-col gap-1 px-2 pb-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { archiveHref } from "@/lib/routes";
 import dynamic from "next/dynamic";
 import type { BoardData, BoardOwner } from "@/lib/board/load";
 import type { TodayNotice } from "@/lib/leave/today";
@@ -58,7 +59,12 @@ export function Board({
               viewer={viewer}
               ownerId={owner.id}
             />
-            <BoardView categories={data.categories} years={data.years} initialDay={initialDay} />
+            <BoardView
+              categories={data.categories}
+              years={data.years}
+              initialDay={initialDay}
+              archiveHref={archiveHref({ user: ownerParam, year: data.year })}
+            />
           </div>
           <BoardDraft ownerId={ownerId} year={data.year} />
         </UnsavedGuard>

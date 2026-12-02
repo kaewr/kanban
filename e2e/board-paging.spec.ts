@@ -5,7 +5,8 @@ import { expect, loginAs, test } from "./fixtures";
 import { answerDurationPrompt, cardByTitle, column, mouseDrag, unsavedCount } from "./support/board";
 import { seedTasks } from "./support/tasks";
 
-const iso = (day: number) => `2026-10-${String(day).padStart(2, "0")}T03:00:00.000Z`;
+// Within the board's last 7 days (FR-36): older finished work goes to the archive.
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const pad = (n: number) => String(n).padStart(2, "0");
 
 async function moveWithMenu(page: Page, title: string, to: string) {
@@ -22,8 +23,8 @@ test.describe("long columns", () => {
       ...Array.from({ length: 15 }, (_, i) => ({
         title: `เสร็จ ${pad(i + 1)}`,
         status: "done" as const,
-        startedAt: iso(1),
-        completedAt: iso(i + 2), // เสร็จ 15 finished last
+        startedAt: hoursAgo(48),
+        completedAt: hoursAgo(30 - i), // เสร็จ 15 finished last
       })),
       ...Array.from({ length: 24 }, (_, i) => ({ title: `ค้าง ${pad(i + 1)}`, status: "short_term" as const })),
     ]);
