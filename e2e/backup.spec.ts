@@ -71,7 +71,8 @@ test.describe("backup and restore", () => {
     await seedHistory([{ taskId: lost.id, from: "short_term", to: "in_progress", by: user.id, at: new Date().toISOString() }]);
     // BR-63: the lost task had a title preset; it must come back with it.
     const { data: preset } = await service().from("task_title_presets").select("id").is("unit_id", null).limit(1).single();
-    await service().from("tasks").update({ title_preset_id: preset!.id }).eq("id", lost.id);
+    // FR-34: and a document link.
+    await service().from("tasks").update({ title_preset_id: preset!.id, document_url: "https://example.com/doc/1" }).eq("id", lost.id);
     await service().from("leaves").insert({
       owner_id: user.id, created_by: user.id, leave_type: "sick", start_date: "2026-12-07", end_date: "2026-12-08",
     });
@@ -98,9 +99,10 @@ test.describe("backup and restore", () => {
     await expect(cell(page, "profiles", "skipped")).toHaveText("1");
     await expect(page.getByTestId("restore-settings")).toContainText("ตรงกับไฟล์");
 
-    const { data: tasks } = await service().from("tasks").select("id, title, title_preset_id").eq("owner_id", user.id);
+    const { data: tasks } = await service().from("tasks").select("id, title, title_preset_id, document_url").eq("owner_id", user.id);
     expect(tasks?.map((t) => t.id).sort()).toEqual([kept.id, lost.id].sort());
     expect(tasks?.find((t) => t.id === lost.id)?.title_preset_id).toBe(preset!.id);
+    expect(tasks?.find((t) => t.id === lost.id)?.document_url).toBe("https://example.com/doc/1");
 
     // Restoring the same file again inserts nothing.
     await restore(page, backup);

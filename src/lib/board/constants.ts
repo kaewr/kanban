@@ -22,6 +22,8 @@ export const WIP_LIMIT = 5;
 export const SHORT_TERM_MAX_DAYS = 7;
 
 export const TITLE_MAX = 200;
+/** FR-34: longest document link (matches the DB check). */
+export const DOCUMENT_URL_MAX = 2000;
 
 /** BR-01: statuses that require an actual start date when a task is created there. */
 export const STATUSES_REQUIRING_START: readonly TaskStatus[] = ["in_progress", "review", "done"];

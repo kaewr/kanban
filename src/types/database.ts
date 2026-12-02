@@ -460,6 +460,7 @@ export type Database = {
           completed_at: string | null
           created_at: string
           description: string | null
+          document_url: string | null
           due_date: string | null
           duration_minutes: number | null
           id: string
@@ -484,6 +485,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           description?: string | null
+          document_url?: string | null
           due_date?: string | null
           duration_minutes?: number | null
           id?: string
@@ -507,6 +509,7 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           description?: string | null
+          document_url?: string | null
           due_date?: string | null
           duration_minutes?: number | null
           id?: string

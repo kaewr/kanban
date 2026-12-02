@@ -16,6 +16,7 @@ const PERSISTED_FIELDS = [
   "reviewerId",
   "durationMinutes",
   "titlePresetId",
+  "documentUrl",
   "isDeleted",
 ] as const satisfies readonly (keyof BoardTask)[];
 

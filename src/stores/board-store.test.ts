@@ -18,6 +18,7 @@ function task(partial: Partial<BoardTask> & Pick<BoardTask, "id" | "status" | "p
     completedAt: null,
     reviewerId: null,
     durationMinutes: null,
+    documentUrl: null,
     version: 1,
     isDeleted: false,
     createdAt: "2026-11-01T00:00:00.000Z",
@@ -39,6 +40,7 @@ const input: TaskInput = {
   completedAt: null,
   reviewerId: null,
   durationMinutes: null,
+  documentUrl: "",
 };
 
 function setup() {

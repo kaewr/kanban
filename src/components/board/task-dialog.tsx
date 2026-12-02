@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { PRIORITY_LABEL, STATUSES_REQUIRING_START, STATUS_LABEL, TITLE_MAX } from "@/lib/board/constants";
+import { DOCUMENT_URL_MAX, PRIORITY_LABEL, STATUSES_REQUIRING_START, STATUS_LABEL, TITLE_MAX } from "@/lib/board/constants";
 import { bangkokDate, dateTimeInputToTimestamp, formatThaiDateTime, toDateTimeInput } from "@/lib/board/dates";
 import { movesOf } from "@/lib/board/history";
 import { DURATION_MAX, validateTaskInput, type TaskInputErrors } from "@/lib/board/rules";
@@ -118,6 +118,7 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
       reviewerId: status === "review" ? text("reviewerId") || null : null,
       durationMinutes: status === "done" && duration !== "" ? Number(duration) : null,
       // An old draft task without a known preset keeps it unless the user picks one.
+      documentUrl: text("documentUrl"),
       titlePresetId: task?.titlePresetId === undefined && presetId === "" ? undefined : presetId || null,
     };
 
@@ -187,6 +188,21 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
 
       <Field id="task-description" label="รายละเอียด">
         <Textarea id="task-description" name="description" defaultValue={task?.description ?? ""} rows={3} />
+      </Field>
+
+      {/* FR-34 */}
+      <Field id="task-document-url" label="ลิงก์เอกสาร (ไม่บังคับ)" error={errors.documentUrl}>
+        <Input
+          id="task-document-url"
+          name="documentUrl"
+          type="url"
+          inputMode="url"
+          placeholder="https://"
+          maxLength={DOCUMENT_URL_MAX}
+          defaultValue={task?.documentUrl ?? ""}
+          aria-invalid={Boolean(errors.documentUrl)}
+          aria-describedby={errors.documentUrl ? "task-document-url-error" : undefined}
+        />
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">

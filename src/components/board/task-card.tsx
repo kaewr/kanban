@@ -21,6 +21,7 @@ import {
   TriangleAlertIcon,
   UserCheckIcon,
   UserRoundXIcon,
+  LinkIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -74,6 +75,29 @@ type ContentProps = {
 };
 
 /** Presentational card, also used for the drag overlay. */
+/**
+ * FR-34: opens the task's document in a new tab. Stops the pointer/click from reaching the card
+ * so it neither starts a drag nor opens the task dialog. Only http(s) links are ever stored.
+ */
+function DocumentLink({ url, title }: { url: string; title: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex size-6 shrink-0 items-center justify-center rounded-md text-primary hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      title="เปิดลิงก์เอกสาร"
+      aria-label={`เปิดลิงก์เอกสารของงาน ${title}`}
+      data-testid="task-document-link"
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <LinkIcon className="size-3.5" aria-hidden />
+    </a>
+  );
+}
+
 export function TaskCardContent({ task, categoryName, unsaved, due = null, className, menu, compact = false }: ContentProps) {
   const showProgress = task.status === "long_term" && task.progress !== null;
   const dueStyle = due ? DUE_STYLE[due.kind] : null;
@@ -121,6 +145,7 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
             <span className="sr-only">{dueLabel(due)}</span>
           </span>
         )}
+        {task.documentUrl && <DocumentLink url={task.documentUrl} title={task.title} />}
         {unsaved && (
           <span className="size-2 shrink-0 rounded-full bg-brand-gold" title="ยังไม่บันทึก" data-testid="task-unsaved">
             <span className="sr-only">ยังไม่บันทึก</span>
@@ -143,6 +168,7 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
         <p className="min-w-0 flex-1 leading-snug font-medium break-words" data-testid="task-title">
           {task.title}
         </p>
+        {task.documentUrl && <DocumentLink url={task.documentUrl} title={task.title} />}
         {menu}
       </div>
 

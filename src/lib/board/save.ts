@@ -27,6 +27,8 @@ export type SaveItem =
       duration_minutes: number | null;
       /** BR-63. Left out when unknown (old draft): the server keeps the stored value. */
       title_preset_id?: string | null;
+      /** FR-34. Left out when unknown (old draft): the server keeps the stored value. */
+      document_url?: string | null;
       moves: MovePayload[];
     };
 
@@ -57,6 +59,7 @@ export function buildSavePayload(changed: readonly BoardTask[]): SavePayload {
         reviewer_id: task.reviewerId,
         duration_minutes: task.durationMinutes,
         ...(task.titlePresetId !== undefined ? { title_preset_id: task.titlePresetId } : {}),
+        ...(task.documentUrl !== undefined ? { document_url: task.documentUrl } : {}),
         moves: task.moves.map((m) => ({ from: m.from, to: m.to, moved_at: m.movedAt })),
       };
     }),

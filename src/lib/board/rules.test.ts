@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exceedsWipLimit, formatDuration, missingDuration, statusChangeDates, suggestsLongTerm, validateTaskInput } from "./rules";
+import { exceedsWipLimit, formatDuration, isValidDocumentUrl, missingDuration, statusChangeDates, suggestsLongTerm, validateTaskInput } from "./rules";
 import type { TaskInput } from "./types";
 
 const NOW = "2026-11-21T03:00:00.000Z";
@@ -52,6 +52,7 @@ describe("validateTaskInput (BR-01)", () => {
     completedAt: null,
     reviewerId: null,
     durationMinutes: null,
+    documentUrl: "",
   };
 
   it("accepts a minimal short_term task", () => {
@@ -116,6 +117,7 @@ describe("duration minutes (BR-57)", () => {
     completedAt: "2026-11-23T03:00:00.000Z",
     reviewerId: null,
     durationMinutes: null,
+    documentUrl: "",
   };
 
   it("is required only when creating straight in done", () => {
@@ -168,5 +170,30 @@ describe("missingDuration (BR-57, 2 Dec 2026)", () => {
   it("treats a missing field (old draft) like no minutes", () => {
     const old = { isNew: true, isDeleted: false, status: "done" as const, moves: [{ from: null, to: "done" as const, movedAt: at }] };
     expect(missingDuration(old as Parameters<typeof missingDuration>[0])).toBe(true);
+  });
+});
+
+describe("isValidDocumentUrl (FR-34)", () => {
+  it("accepts empty and http(s) links", () => {
+    expect(isValidDocumentUrl("")).toBe(true);
+    expect(isValidDocumentUrl("  ")).toBe(true);
+    expect(isValidDocumentUrl("https://drive.google.com/file/d/abc/view")).toBe(true);
+    expect(isValidDocumentUrl(" http://intranet.up.ac.th/doc?id=1 ")).toBe(true);
+  });
+
+  it("rejects other schemes, spaces and very long links", () => {
+    expect(isValidDocumentUrl("javascript:alert(1)")).toBe(false);
+    expect(isValidDocumentUrl("drive.google.com/abc")).toBe(false);
+    expect(isValidDocumentUrl("https://a b")).toBe(false);
+    expect(isValidDocumentUrl(`https://x.th/${"a".repeat(2000)}`)).toBe(false);
+  });
+
+  it("is reported by validateTaskInput", () => {
+    const input = {
+      title: "งาน", description: "", categoryId: "cat", priority: 2 as const, year: 2569, dueDate: null,
+      progress: null, startedAt: null, completedAt: null, reviewerId: null, durationMinutes: null,
+    };
+    expect(validateTaskInput({ ...input, documentUrl: "ftp://x" }, "short_term", true).documentUrl).toBeDefined();
+    expect(validateTaskInput({ ...input, documentUrl: "https://x.th" }, "short_term", true)).toEqual({});
   });
 });

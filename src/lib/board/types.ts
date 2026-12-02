@@ -31,6 +31,8 @@ export type BoardTask = {
    * in a draft from before v1.5.0: the save then leaves the stored value alone.
    */
   titlePresetId?: string | null;
+  /** FR-34: link to the task's document (http/https). Undefined only in drafts from before v1.7.0. */
+  documentUrl?: string | null;
   /** Last saved change (any field). Absent for tasks not saved yet. Used by the day filter (FR-33). */
   updatedAt?: string | null;
   /** Created in this session, not in the database yet. */
@@ -56,6 +58,8 @@ export type TaskInput = {
   durationMinutes: number | null;
   /** BR-63: chosen title preset; undefined keeps the current one. */
   titlePresetId?: string | null;
+  /** FR-34: document link, "" = none. */
+  documentUrl: string;
 };
 
 /** BR-63 / BR-64: a title preset; unitId null = shared by every unit. */

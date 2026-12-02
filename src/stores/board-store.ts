@@ -88,6 +88,7 @@ export function createBoardStore(init: BoardInit) {
         reviewerId: status === "review" ? input.reviewerId : null,
         durationMinutes: status === "done" ? input.durationMinutes : null,
         titlePresetId: input.titlePresetId ?? null,
+        documentUrl: input.documentUrl.trim() || null,
         version: 1,
         isDeleted: false,
         createdAt: now,
@@ -119,6 +120,7 @@ export function createBoardStore(init: BoardInit) {
               reviewerId: task.status === "review" ? input.reviewerId : null,
               durationMinutes: task.status === "done" ? input.durationMinutes : null,
               titlePresetId: input.titlePresetId !== undefined ? input.titlePresetId : task.titlePresetId,
+              documentUrl: input.documentUrl.trim() || null,
             },
           },
         };

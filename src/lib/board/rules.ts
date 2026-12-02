@@ -1,4 +1,4 @@
-import { SHORT_TERM_MAX_DAYS, STATUSES_REQUIRING_START, TITLE_MAX, WIP_LIMIT } from "./constants";
+import { DOCUMENT_URL_MAX, SHORT_TERM_MAX_DAYS, STATUSES_REQUIRING_START, TITLE_MAX, WIP_LIMIT } from "./constants";
 import { bangkokDate, daysBetween } from "./dates";
 import { MAX_YEAR, MIN_YEAR } from "./year";
 import type { BoardTask, TaskInput } from "./types";
@@ -81,6 +81,11 @@ export function validateTaskInput(input: TaskInput, status: TaskStatus, isNew: b
     errors.completedAt = "วันเวลาเสร็จต้องไม่ก่อนวันเวลาเริ่ม";
   }
 
+  // FR-34: optional document link, http(s) only (mirrors the DB check).
+  if (!isValidDocumentUrl(input.documentUrl)) {
+    errors.documentUrl = `ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https:// และยาวไม่เกิน ${DOCUMENT_URL_MAX.toLocaleString("th-TH")} ตัวอักษร`;
+  }
+
   // BR-57: minutes worked; every task in done needs at least 1 when saved from the dialog.
   if (status === "done") {
     const m = input.durationMinutes;
@@ -92,6 +97,13 @@ export function validateTaskInput(input: TaskInput, status: TaskStatus, isNew: b
   }
 
   return errors;
+}
+
+/** FR-34: "" (none) or an http(s) link without spaces, at most DOCUMENT_URL_MAX characters. */
+export function isValidDocumentUrl(value: string): boolean {
+  const url = value.trim();
+  if (url === "") return true;
+  return url.length <= DOCUMENT_URL_MAX && /^https?:\/\/\S+$/i.test(url);
 }
 
 /** BR-07: short_term task due more than a week (SHORT_TERM_MAX_DAYS) after creation -> suggest long_term. */
