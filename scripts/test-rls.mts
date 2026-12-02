@@ -541,6 +541,18 @@ async function main(): Promise<void> {
     check("leaving done clears the minutes", out.error === null && after.duration_minutes === null, out.error?.message);
   }
 
+  // ------------------------------------------------------------------ FR-37 review tasks
+  console.log("\nReview tasks (FR-37)");
+  {
+    // Internal helpers run only from triggers / review_decide (security definer): not callable.
+    const open = await a.client.rpc("review_task_open" as never, {
+      p_task_id: randomUUID(), p_reviewer: b.id, p_at: new Date().toISOString(),
+    } as never);
+    check("users cannot call review_task_open() directly", open.error !== null, open.error?.message);
+    const year = await a.client.rpc("board_year_of" as never, { p_owner: b.id, p_at: new Date().toISOString() } as never);
+    check("users cannot call board_year_of() directly", year.error !== null, year.error?.message);
+  }
+
   // ------------------------------------------------------------------ inactive
   console.log("\nDeactivated users (session still valid)");
   {

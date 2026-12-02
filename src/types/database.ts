@@ -469,6 +469,7 @@ export type Database = {
           position: number
           priority: number
           progress: number | null
+          review_of_task_id: string | null
           reviewer_id: string | null
           started_at: string | null
           status: string
@@ -494,6 +495,7 @@ export type Database = {
           position?: number
           priority?: number
           progress?: number | null
+          review_of_task_id?: string | null
           reviewer_id?: string | null
           started_at?: string | null
           status: string
@@ -518,6 +520,7 @@ export type Database = {
           position?: number
           priority?: number
           progress?: number | null
+          review_of_task_id?: string | null
           reviewer_id?: string | null
           started_at?: string | null
           status?: string
@@ -540,6 +543,13 @@ export type Database = {
             columns: ["owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tasks_review_of_task_id_fkey"
+            columns: ["review_of_task_id"]
+            isOneToOne: false
+            referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
           {
@@ -583,6 +593,10 @@ export type Database = {
     }
     Functions: {
       admin_restore: { Args: { p_backup: Json }; Returns: Json }
+      board_year_of: {
+        Args: { p_at: string; p_owner: string }
+        Returns: number
+      }
       clear_my_tasks: { Args: { p_year: number }; Returns: number }
       dashboard_summary: {
         Args: { p_owner_id?: string; p_unit_id?: string; p_year: number }
@@ -604,8 +618,17 @@ export type Database = {
       }
       reorder_categories: { Args: { p_ids: string[] }; Returns: undefined }
       review_decide: {
-        Args: { p_action: string; p_comment?: string; p_review_id: string }
+        Args: {
+          p_action: string
+          p_comment?: string
+          p_minutes?: number
+          p_review_id: string
+        }
         Returns: Json
+      }
+      review_task_open: {
+        Args: { p_at: string; p_reviewer: string; p_task_id: string }
+        Returns: undefined
       }
       save_board_changes: { Args: { p_changes: Json }; Returns: Json }
       team_day_status: {

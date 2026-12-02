@@ -22,7 +22,10 @@ import {
   UserCheckIcon,
   UserRoundXIcon,
   LinkIcon,
+  ClipboardCheckIcon,
 } from "lucide-react";
+import Link from "next/link";
+import { ROUTES } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -181,6 +184,13 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
 
       <div className="flex flex-wrap items-center gap-1.5">
         {/* BR-63: what kind of work this is. */}
+        {/* FR-37: the reviewer's own record of reviewing someone's task */}
+        {task.reviewOfTaskId && (
+          <span className={cn(chip, "bg-primary/10 text-primary ring-primary/20")} data-testid="task-review-badge">
+            <ClipboardCheckIcon className="size-3 shrink-0" aria-hidden />
+            งานตรวจ
+          </span>
+        )}
         {presetName && (
           <span
             className={cn(chip, "max-w-full bg-brand-gold-soft text-brand-gold ring-brand-gold/25")}
@@ -346,7 +356,14 @@ export function SortableTaskCard({ task, categoryName, unsaved, due, onEdit, onD
           แก้ไข
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {/* Fallback for moving without dragging (phones, keyboard, screen readers). */}
+        {/* FR-37: a review task follows the reviewed task; decisions are made on /reviews. */}
+        {task.reviewOfTaskId ? (
+          <DropdownMenuItem render={<Link href={ROUTES.reviews} />}>
+            <ClipboardCheckIcon aria-hidden />
+            ไปหน้าตรวจงาน
+          </DropdownMenuItem>
+        ) : (
+        /* Fallback for moving without dragging (phones, keyboard, screen readers). */
         <DropdownMenuGroup>
           <DropdownMenuLabel>ย้ายไป</DropdownMenuLabel>
           {BOARD_COLUMNS.filter((c) => c.status !== task.status).map((c) => {
@@ -359,6 +376,7 @@ export function SortableTaskCard({ task, categoryName, unsaved, due, onEdit, onD
             );
           })}
         </DropdownMenuGroup>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <Trash2Icon aria-hidden />

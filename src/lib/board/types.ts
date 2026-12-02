@@ -31,6 +31,8 @@ export type BoardTask = {
    * in a draft from before v1.5.0: the save then leaves the stored value alone.
    */
   titlePresetId?: string | null;
+  /** FR-37: set on a reviewer's review task ("ตรวจ: …"); its column follows that task. Read-only. */
+  reviewOfTaskId?: string | null;
   /** FR-34: link to the task's document (http/https). Undefined only in drafts from before v1.7.0. */
   documentUrl?: string | null;
   /** Last saved change (any field). Absent for tasks not saved yet. Used by the day filter (FR-33). */

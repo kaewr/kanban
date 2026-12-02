@@ -192,6 +192,8 @@ export function BoardView({
     const overTask = tasks[String(over.id)];
     const toStatus = columnStatus(over.id) ?? overTask?.status;
     if (!toStatus) return;
+    // FR-37 / BR-70: a review task's column follows the reviewed task (reordering is fine).
+    if (task.reviewOfTaskId && toStatus !== task.status) return;
 
     // FR-35: a column ordered by date cannot be reordered by hand.
     const sorted = (sorts[toStatus] ?? "position") !== "position";
@@ -233,6 +235,7 @@ export function BoardView({
     const list = columns[to].filter((t) => t.id !== id);
     const position = positionBetween(list[list.length - 1]?.position, undefined);
     const task = tasks[id];
+    if (task?.reviewOfTaskId) return; // FR-37 / BR-70
     if (to === "done" && task && task.status !== "done") {
       setPendingDone({ id, title: task.title, position });
       return;

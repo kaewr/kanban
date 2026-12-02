@@ -4,6 +4,7 @@ import { CheckIcon, MessageSquareTextIcon, Undo2Icon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { FormMessage } from "@/components/form-message";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { REVIEW_COMMENT_MAX } from "@/lib/reviews";
@@ -26,19 +27,25 @@ export function ReviewItem({
   previousComment: string | null;
 }) {
   const [comment, setComment] = useState("");
+  const [minutes, setMinutes] = useState("");
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
   function run(action: ReviewAction) {
     setError(undefined);
     startTransition(async () => {
-      const result = await decideReview(reviewId, action, comment);
-      if (result.ok) setComment("");
+      const value = minutes.trim();
+      const result = await decideReview(reviewId, action, comment, action === "approve" && value !== "" ? Number(value) : null);
+      if (result.ok) {
+        setComment("");
+        setMinutes("");
+      }
       else setError(result.error);
     });
   }
 
   const inputId = `review-comment-${reviewId}`;
+  const minutesId = `review-minutes-${reviewId}`;
 
   return (
     <li
@@ -69,6 +76,21 @@ export function ReviewItem({
           maxLength={REVIEW_COMMENT_MAX}
           rows={2}
           placeholder="เช่น ตรวจแล้วเรียบร้อย / ขอแก้ตารางหน้า 3"
+        />
+      </div>
+
+      {/* FR-37: goes to "ตรวจ: …" on the reviewer's own board when approving */}
+      <div className="flex flex-col gap-2 sm:max-w-60">
+        <Label htmlFor={minutesId}>ใช้เวลาตรวจ (นาที) ไม่บังคับ</Label>
+        <Input
+          id={minutesId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          step={1}
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+          placeholder="เช่น 15"
         />
       </div>
 

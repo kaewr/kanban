@@ -25,6 +25,7 @@ export function toBoardTask(row: Tables<"tasks">): BoardTask {
     isDeleted: row.is_deleted,
     titlePresetId: row.title_preset_id,
     documentUrl: row.document_url,
+    reviewOfTaskId: row.review_of_task_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     isNew: false,
