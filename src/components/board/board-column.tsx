@@ -2,8 +2,18 @@
 
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ChevronDownIcon, ChevronUpIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
+import { ArrowDownUpIcon, ChevronDownIcon, ChevronUpIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { COLUMN_SORTS, COLUMN_SORT_LABEL, type ColumnSort } from "@/lib/board/sort";
 import { isTaskChanged } from "@/lib/board/changes";
 import { COLUMN_PAGE_SIZE } from "@/lib/board/filter";
 import { WIP_LIMIT } from "@/lib/board/constants";
@@ -37,7 +47,46 @@ type Props = {
   paging: { hidden: number; canCollapse: boolean; onMore: () => void; onCollapse: () => void } | null;
   /** BR-50 compact cards. */
   compact: boolean;
+  /** FR-35 order of this column. */
+  sort: ColumnSort;
+  onSort: (sort: ColumnSort) => void;
 };
+
+/** FR-35: how the cards of this column are ordered. Highlighted while not the dragged order. */
+function ColumnSortMenu({ label, sort, onSort }: { label: string; sort: ColumnSort; onSort: (sort: ColumnSort) => void }) {
+  const active = sort !== "position";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className={cn("text-muted-foreground", active && "bg-background/80 text-primary")}
+            aria-label={`เรียงงานใน ${label}: ${COLUMN_SORT_LABEL[sort]}`}
+            title={`เรียง: ${COLUMN_SORT_LABEL[sort]}`}
+            data-testid="column-sort"
+            data-sort={sort}
+          />
+        }
+      >
+        <ArrowDownUpIcon aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>เรียงงานในคอลัมน์</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={sort} onValueChange={(value) => onSort(value as ColumnSort)}>
+            {COLUMN_SORTS.map((s) => (
+              <DropdownMenuRadioItem key={s} value={s} closeOnClick>
+                {COLUMN_SORT_LABEL[s]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export function BoardColumn({
   status,
@@ -55,6 +104,8 @@ export function BoardColumn({
   onMove,
   paging,
   compact,
+  sort,
+  onSort,
 }: Props) {
   // The whole column (header included) accepts drops.
   const { setNodeRef } = useDroppable({ id: `${COLUMN_ID_PREFIX}${status}` });
@@ -88,12 +139,15 @@ export function BoardColumn({
             <Icon className="size-4 shrink-0" aria-hidden />
             <span className="truncate">{label}</span>
           </h2>
-          <span
-            className="rounded-full bg-background/80 px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums ring-1 ring-foreground/5"
-            aria-label={partial ? `แสดง ${tasks.length} จาก ${totalCount} งาน` : `${tasks.length} งาน`}
-          >
-            {partial ? `${tasks.length}/${totalCount}` : tasks.length}
-          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <ColumnSortMenu label={label} sort={sort} onSort={onSort} />
+            <span
+              className="rounded-full bg-background/80 px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums ring-1 ring-foreground/5"
+              aria-label={partial ? `แสดง ${tasks.length} จาก ${totalCount} งาน` : `${tasks.length} งาน`}
+            >
+              {partial ? `${tasks.length}/${totalCount}` : tasks.length}
+            </span>
+          </div>
         </div>
         <p className="px-1 text-xs text-muted-foreground">{hint}</p>
         {wip && (

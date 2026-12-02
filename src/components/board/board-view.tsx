@@ -45,6 +45,8 @@ import { ReviewerPickerDialog } from "./reviewer-picker-dialog";
 import { TaskDialog, type TaskDialogMode } from "./task-dialog";
 import { CardDensityToggle } from "./card-density-toggle";
 import { useCardDensity } from "./use-card-density";
+import { useColumnSort } from "./use-column-sort";
+import { sortColumn } from "@/lib/board/sort";
 
 type Columns = Record<TaskStatus, BoardTask[]>;
 
@@ -98,6 +100,8 @@ export function BoardView({
   // Bangkok date for FR-13 highlights, fixed for the life of the page.
   const [today] = useState(() => bangkokDate(new Date()));
   const [compact, setCompact] = useCardDensity();
+  // FR-35: per-column order, remembered in this browser.
+  const [sorts, setSort] = useColumnSort();
 
   const categoryNames = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
 
@@ -119,12 +123,19 @@ export function BoardView({
     const touched = (t: BoardTask) => t.isNew || isTaskChanged(t, snapshot[t.id]);
     return Object.fromEntries(
       TASK_STATUSES.map((s) => {
-        const matching = columns[s].filter((t) => matchesFilter(t, filter, today, movesOf(t, history[t.id])));
+        const sort = sorts[s] ?? "position";
+        const matching = sortColumn(
+          columns[s].filter((t) => matchesFilter(t, filter, today, movesOf(t, history[t.id]))),
+          sort,
+          (t) => history[t.id],
+        );
         if (filtering) return [s, matching];
-        return [s, pageColumn(matching, limits[s] ?? COLUMN_PAGE_SIZE, s === "done" ? "latestDone" : "position", touched)];
+        // Sorted by date: the first cards of that order. Otherwise "เสร็จแล้ว" keeps the latest finished.
+        const pick = s === "done" && sort === "position" ? "latestDone" : "position";
+        return [s, pageColumn(matching, limits[s] ?? COLUMN_PAGE_SIZE, pick, touched)];
       }),
     ) as Columns;
-  }, [columns, filter, filtering, today, limits, snapshot, history]);
+  }, [columns, filter, filtering, today, limits, snapshot, history, sorts]);
   const total = TASK_STATUSES.reduce((n, s) => n + columns[s].length, 0);
   const shown = TASK_STATUSES.reduce((n, s) => n + shownColumns[s].length, 0);
 
@@ -168,12 +179,17 @@ export function BoardView({
     const toStatus = columnStatus(over.id) ?? overTask?.status;
     if (!toStatus) return;
 
+    // FR-35: a column ordered by date cannot be reordered by hand.
+    const sorted = (sorts[toStatus] ?? "position") !== "position";
+    if (sorted && toStatus === task.status) return;
     const list = columns[toStatus].filter((t) => t.id !== task.id);
     // Dropped on the column itself -> right after the last card the user can see
     // (hidden cards further down stay below it).
     const lastShown = shownColumns[toStatus].filter((t) => t.id !== task.id).at(-1);
     let index = lastShown ? list.findIndex((t) => t.id === lastShown.id) + 1 : 0;
-    if (overTask && overTask.id !== task.id) {
+    if (sorted) {
+      index = list.length; // order is by date anyway: keep the dragged order at the end
+    } else if (overTask && overTask.id !== task.id) {
       index = list.findIndex((t) => t.id === overTask.id);
       const dragged = active.rect.current.translated;
       const isBelow = dragged ? dragged.top + dragged.height / 2 > over.rect.top + over.rect.height / 2 : false;
@@ -267,6 +283,8 @@ export function BoardView({
               onDelete={setDeletingId}
               onMove={moveToColumn}
               compact={compact}
+              sort={sorts[column.status] ?? "position"}
+              onSort={(sort) => setSort(column.status, sort)}
               paging={
                 filtering
                   ? null

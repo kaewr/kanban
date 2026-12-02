@@ -2,7 +2,7 @@
 // "+ เพิ่มงาน" on top, 10 cards per column with "แสดงเพิ่มอีก 10" until all are shown.
 import type { Page } from "@playwright/test";
 import { expect, loginAs, test } from "./fixtures";
-import { cardByTitle, column, mouseDrag, unsavedCount } from "./support/board";
+import { answerDurationPrompt, cardByTitle, column, mouseDrag, unsavedCount } from "./support/board";
 import { seedTasks } from "./support/tasks";
 
 const iso = (day: number) => `2026-10-${String(day).padStart(2, "0")}T03:00:00.000Z`;
@@ -11,6 +11,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 async function moveWithMenu(page: Page, title: string, to: string) {
   await page.getByRole("button", { name: `ตัวเลือกงาน ${title}` }).click();
   await page.getByRole("menuitem", { name: to }).click();
+  if (to === "เสร็จแล้ว") await answerDurationPrompt(page, 10); // BR-57
 }
 
 test.describe("long columns", () => {
@@ -84,6 +85,7 @@ test.describe("long columns", () => {
     await expect(cardByTitle(done, "เสร็จ 06")).toHaveCount(0);
     // Dragging onto a long column works too.
     await mouseDrag(page, cardByTitle(page, "ค้าง 02"), done);
+    await answerDurationPrompt(page, 10);
     await expect(cardByTitle(done, "ค้าง 02")).toBeAttached();
     await expect(unsavedCount(page)).toHaveText("ยังไม่บันทึก 2 รายการ");
   });
