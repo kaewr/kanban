@@ -127,6 +127,8 @@ test("dashboard shows the user's tasks per title preset", async ({ page, makeUse
   await seedTasks(user.id, [
     { title: "หัวข้อเสร็จ", status: "done", startedAt: iso(-2), completedAt: iso(0), titlePresetId: preset!.id, durationMinutes: 30 },
     { title: "หัวข้อค้าง", status: "in_progress", startedAt: iso(-3), dueDate: bangkok(-1), titlePresetId: preset!.id },
+    // BR-57: approved by a reviewer -> 0 until the owner fills it in; not part of the average (v1.7.1).
+    { title: "ผ่านการตรวจ", status: "done", startedAt: iso(-2), completedAt: iso(0), titlePresetId: preset!.id, durationMinutes: 0 },
     { title: "ไม่มีหัวข้อ", status: "short_term" },
   ]);
   // Someone else's tasks with the same preset are not counted for this user (RLS).
@@ -139,9 +141,9 @@ test("dashboard shows the user's tasks per title preset", async ({ page, makeUse
 
   const row = card.locator(`tr[data-preset="${preset!.name}"]`);
   await expect(row).toContainText("หัวข้อกลาง");
-  await expect(row.locator('[data-col="total"]')).toHaveText("2");
+  await expect(row.locator('[data-col="total"]')).toHaveText("3");
   await expect(row.locator('[data-col="open"]')).toHaveText("1");
-  await expect(row.locator('[data-col="done"]')).toHaveText("1");
+  await expect(row.locator('[data-col="done"]')).toHaveText("2");
   await expect(row.locator('[data-col="overdue"]')).toHaveText("1");
   await expect(row.locator('[data-col="minutes"]')).toHaveText("30 นาที(1 งาน)");
 
