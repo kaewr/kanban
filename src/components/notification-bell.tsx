@@ -1,7 +1,7 @@
 "use client";
 
 import { BellIcon } from "lucide-react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,12 +15,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { loadNotifications, markAllNotificationsRead, type NotificationFeed } from "@/lib/notifications/actions";
-import { NOTIFICATION_EVENT, type NotificationEventDetail } from "@/lib/notifications/live";
+import { NOTIFICATION_EVENT, freshNotifications, type NotificationEventDetail } from "@/lib/notifications/live";
 import { notificationHref, notificationText } from "@/lib/reviews";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-const POLL_MS = 60_000;
+// Fallback only: while Realtime is connected the bell does not poll (FR-38 / BR-72).
+const POLL_MS = 120_000;
 
 const timeAgo = (iso: string) =>
   new Intl.DateTimeFormat("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" }).format(
@@ -28,45 +29,58 @@ const timeAgo = (iso: string) =>
   );
 
 /**
- * BR-56: in-app notifications. Refreshed on every navigation and once a minute (fallback).
- * FR-38 / BR-72: new rows also arrive at once through Supabase Realtime (RLS: own rows only),
- * shown as a toast.
+ * BR-56 / BR-72: in-app notifications.
+ * - New rows arrive at once through Supabase Realtime (RLS: own rows only).
+ * - The feed is loaded on mount, when the tab becomes visible again and when Realtime (re)connects;
+ *   every 2 minutes only while Realtime is not connected (blocked network, reconnecting).
+ * - Whichever load finds an unread notification not seen before shows a toast and tells /reviews.
  */
 export function NotificationBell({ userId }: { userId: string }) {
   const router = useRouter();
-  const pathname = usePathname();
   const [feed, setFeed] = useState<NotificationFeed>({ unread: 0, items: [] });
   // Realtime connected (also lets tests wait for the subscription).
   const [live, setLive] = useState(false);
-  // Latest router for the Realtime callback without re-subscribing.
+  // Latest router for toast actions without re-subscribing.
   const routerRef = useRef(router);
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
+  // Notification ids already shown; null until the first load (old ones never toast).
+  const seenRef = useRef<Set<number> | null>(null);
 
-  const refresh = useCallback(() => {
-    loadNotifications()
-      .then(setFeed)
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    const supabase = createClient();
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    let cancelled = false;
-
-    const announce = async (id: number) => {
-      const next = await loadNotifications().catch(() => null);
-      if (!next || cancelled) return;
-      setFeed(next);
-      const item = next.items.find((n) => n.id === id);
-      if (!item) return;
+  const load = useCallback(async () => {
+    const next = await loadNotifications().catch(() => null);
+    if (!next) return;
+    setFeed(next);
+    const seen = seenRef.current;
+    seenRef.current = new Set([...(seen ?? []), ...next.items.map((n) => n.id)]);
+    for (const item of freshNotifications(next.items, seen)) {
       window.dispatchEvent(new CustomEvent<NotificationEventDetail>(NOTIFICATION_EVENT, { detail: { kind: item.kind } }));
       toast(notificationText(item.kind, item.actor), {
         description: item.taskTitle,
         action: { label: "เปิด", onClick: () => routerRef.current.push(notificationHref(item.kind)) },
       });
+    }
+  }, []);
+
+  // First load, and again whenever the tab comes back into view.
+  useEffect(() => {
+    // Loaded from a callback (not the effect body) so the feed never updates mid-render.
+    const first = window.setTimeout(() => void load(), 0);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
     };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(first);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load]);
+
+  useEffect(() => {
+    const supabase = createClient();
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
 
     (async () => {
       // Realtime checks RLS with the signed-in user's token.
@@ -79,13 +93,14 @@ export function NotificationBell({ userId }: { userId: string }) {
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
-          (payload) => {
-            const id = (payload.new as { id?: unknown }).id;
-            if (typeof id === "number") void announce(id);
-          },
+          () => void load(),
         )
         .subscribe((status) => {
-          if (!cancelled) setLive(status === "SUBSCRIBED");
+          if (cancelled) return;
+          const connected = status === "SUBSCRIBED";
+          setLive(connected);
+          // (Re)connected: pick up anything sent while the connection was down.
+          if (connected) void load();
         });
     })();
 
@@ -93,18 +108,16 @@ export function NotificationBell({ userId }: { userId: string }) {
       cancelled = true;
       if (channel) void supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, load]);
 
+  // Fallback polling, only while Realtime is not connected and the tab is visible.
   useEffect(() => {
-    refresh();
-  }, [pathname, refresh]);
-
-  useEffect(() => {
+    if (live) return;
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") void load();
     }, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [live, load]);
 
   function onOpenChange(open: boolean) {
     if (!open || feed.unread === 0) return;

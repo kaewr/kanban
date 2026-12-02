@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { expect, gotoReady, loginAs, test } from "./fixtures";
 import { seedTasks } from "./support/tasks";
-import { signedInClient, type TestUser } from "./support/users";
+import { service, signedInClient, type TestUser } from "./support/users";
 import type { Tables } from "../src/types/database";
 
 /** The owner asks `reviewer` to review `task` (the same save the board sends). */
@@ -68,4 +68,50 @@ test("a review request shows up at once for the reviewer only", async ({ browser
 
   await reviewerPage.close();
   await bystanderPage.close();
+});
+
+// v1.9.1: the bell does not poll while Realtime is connected; when WebSockets are blocked it polls
+// every 2 minutes and still shows a toast for what it finds.
+const isBellLoad = (request: { method(): string; headers(): Record<string, string> }) =>
+  request.method() === "POST" && "next-action" in request.headers();
+
+test("no background polling while Realtime is connected", async ({ page, makeUser }) => {
+  test.slow();
+  const user = await makeUser();
+  await page.clock.install();
+  await loginAs(page, user);
+  await expect(page.getByTestId("notification-bell")).toHaveAttribute("data-live", "on", { timeout: 15_000 });
+  await page.waitForTimeout(1_000); // first load + load on connect are done
+
+  let loads = 0;
+  page.on("request", (r) => {
+    if (isBellLoad(r)) loads++;
+  });
+  await page.clock.fastForward("05:00");
+  await page.waitForTimeout(2_000);
+  expect(loads).toBe(0);
+});
+
+test("with WebSockets blocked the bell polls every 2 minutes and shows a toast", async ({ page, makeUser }) => {
+  test.slow();
+  const owner = await makeUser();
+  const user = await makeUser();
+  const [task] = await seedTasks(owner.id, [{ title: "แจ้งแบบดึงตามเวลา", status: "review", startedAt: new Date().toISOString() }]);
+  // A firewall that drops every WebSocket to Supabase Realtime.
+  await page.routeWebSocket(/\/realtime\//, (ws) => ws.close());
+  await page.clock.install();
+  await loginAs(page, user);
+  await page.waitForTimeout(1_500);
+  await expect(page.getByTestId("notification-bell")).toHaveAttribute("data-live", "off");
+
+  const { error } = await service()
+    .from("notifications")
+    .insert({ user_id: user.id, kind: "review_requested", task_id: task.id, actor_id: owner.id, task_title: task.title });
+  expect(error).toBeNull();
+  await page.waitForTimeout(1_000);
+  await expect(page.getByTestId("notification-count")).toHaveCount(0); // not polled yet
+
+  await page.clock.fastForward("02:01");
+  await expect(page.getByTestId("notification-count")).toHaveText("1", { timeout: 10_000 });
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: `${owner.displayName} ขอให้คุณตรวจงาน` })).toBeVisible();
 });
