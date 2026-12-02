@@ -4,7 +4,9 @@
 --   - not approved, reviewer still the latest one asked:
 --       owner finished the task            -> done, finished when the owner finished it
 --       task still open (not deleted)      -> in_progress (the review goes on)
---   - only withdrawn, replaced reviewer, or deleted task without approval -> nothing
+--   - replaced by another reviewer, or task deleted, without approval -> nothing
+-- A request the owner withdrew (moved the task on themselves) still counts, as live: the review
+-- task was created when it was requested and follows the task.
 -- INSERT ONLY: new tasks and their task_history rows. No existing row is changed. Minutes are
 -- left empty (shown as 0). Re-running inserts nothing (a live review task already exists).
 
@@ -12,8 +14,7 @@ with pairs as (
   select r.task_id,
          r.reviewer_id,
          min(r.requested_at) as first_at,
-         max(r.decided_at) filter (where r.status = 'approved') as approved_at,
-         bool_or(r.status <> 'withdrawn') as engaged
+         max(r.decided_at) filter (where r.status = 'approved') as approved_at
   from public.task_reviews r
   group by r.task_id, r.reviewer_id
 ),
@@ -42,8 +43,7 @@ plan as (
   join latest l on l.task_id = p.task_id
   join public.profiles rv on rv.id = p.reviewer_id
   left join public.profiles o on o.id = t.owner_id
-  where p.engaged
-    and not exists (
+  where not exists (
       select 1 from public.tasks m
       where m.review_of_task_id = p.task_id and m.owner_id = p.reviewer_id and not m.is_deleted
     )
