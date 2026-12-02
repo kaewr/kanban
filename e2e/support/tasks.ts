@@ -41,6 +41,8 @@ export type SeedTask = {
   priority?: 1 | 2 | 3;
   description?: string | null;
   categoryId?: string;
+  titlePresetId?: string | null;
+  durationMinutes?: number | null;
 };
 
 export async function seedTasks(ownerId: string, tasks: SeedTask[]): Promise<TaskRow[]> {
@@ -59,6 +61,8 @@ export async function seedTasks(ownerId: string, tasks: SeedTask[]): Promise<Tas
     progress: t.progress ?? null,
     started_at: t.startedAt ?? null,
     completed_at: t.completedAt ?? null,
+    title_preset_id: t.titlePresetId ?? null,
+    duration_minutes: t.durationMinutes ?? null,
     ...(t.createdAt ? { created_at: t.createdAt } : {}),
   }));
   const { data, error } = await service().from("tasks").insert(rows).select("*");

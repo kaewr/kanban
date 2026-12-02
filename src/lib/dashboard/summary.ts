@@ -11,12 +11,28 @@ export type PersonRow = {
   cycleDaysAvg: number | null;
 };
 
+/** FR-32 / BR-65: one row per title preset (id null = tasks without a preset). */
+export type PresetRow = {
+  id: string | null;
+  name: string | null;
+  unitId: string | null; // null = shared preset
+  unitName: string | null;
+  total: number;
+  open: number;
+  done: number;
+  overdue: number;
+  cycleDaysAvg: number | null;
+  minutesAvg: number | null; // average duration_minutes of done tasks that have it
+  minutesTasks: number;
+};
+
 export type DashboardSummary = {
   today: string;
   totals: { open: number; overdue: number; done: number; doneThisMonth: number; cycleDaysAvg: number | null };
   byStatus: Record<TaskStatus, number>;
   monthly: { month: string; done: number }[]; // month = "YYYY-MM" (Gregorian)
   categories: { id: string; name: string; done: number }[];
+  presets: PresetRow[];
   review: { entered: number; reworks: number; reworkRate: number | null; avgWaitDays: number | null };
   longTerm: { total: number; done: number; avgProgress: number | null };
   people: PersonRow[];
@@ -26,6 +42,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const num = (v: unknown): number => (typeof v === "number" ? v : typeof v === "string" ? Number(v) : 0);
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : num(v));
+const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
 
 function statusCounts(o: Obj): Record<TaskStatus, number> {
   return {
@@ -58,6 +75,19 @@ export function parseSummary(raw: unknown): DashboardSummary {
     byStatus: statusCounts(raw.by_status),
     monthly: list(raw.monthly).map((m) => ({ month: String(m.month), done: num(m.done) })),
     categories: list(raw.categories).map((c) => ({ id: String(c.id), name: String(c.name), done: num(c.done) })),
+    presets: list(raw.presets).map((p) => ({
+      id: strOrNull(p.id),
+      name: strOrNull(p.name),
+      unitId: strOrNull(p.unit_id),
+      unitName: strOrNull(p.unit_name),
+      total: num(p.total),
+      open: num(p.open),
+      done: num(p.done),
+      overdue: num(p.overdue),
+      cycleDaysAvg: numOrNull(p.cycle_days_avg),
+      minutesAvg: numOrNull(p.minutes_avg),
+      minutesTasks: num(p.minutes_tasks),
+    })),
     review: {
       entered: num(r.entered),
       reworks: num(r.reworks),
@@ -75,6 +105,22 @@ export function parseSummary(raw: unknown): DashboardSummary {
       cycleDaysAvg: numOrNull(p.cycle_days_avg),
     })),
   };
+}
+
+export const NO_PRESET_LABEL = "ไม่ระบุ";
+
+/**
+ * BR-65: display labels for preset rows. Same-name presets of different units (BR-64) get the
+ * unit in brackets so chart rows stay distinguishable; tasks without a preset read "ไม่ระบุ".
+ */
+export function presetLabels(rows: PresetRow[]): string[] {
+  const counts = new Map<string, number>();
+  for (const r of rows) if (r.name !== null) counts.set(r.name, (counts.get(r.name) ?? 0) + 1);
+  return rows.map((r) => {
+    if (r.name === null) return NO_PRESET_LABEL;
+    if ((counts.get(r.name) ?? 0) < 2) return r.name;
+    return `${r.name} (${r.unitName ?? "หัวข้อกลาง"})`;
+  });
 }
 
 const THAI_SHORT_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];

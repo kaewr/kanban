@@ -1,7 +1,7 @@
 // M8: FR-16 dashboard. Users see their own numbers; admins see everyone and can narrow down.
 import { expect, gotoReady, loginAs, test } from "./fixtures";
 import { categoryByName, currentYear, seedHistory, seedTasks } from "./support/tasks";
-import { signedInClient } from "./support/users";
+import { service, signedInClient } from "./support/users";
 
 const day = 86_400_000;
 const bangkok = (offsetDays: number) =>
@@ -110,4 +110,44 @@ test("admin accounts without tasks this year are left out of the per-person tabl
   const picker = page.getByLabel("บุคคล");
   await expect(picker.locator(`option[value="${busyAdmin.id}"]`)).toHaveCount(1);
   await expect(picker.locator(`option[value="${admin.id}"]`)).toHaveCount(0);
+});
+
+// FR-32 / BR-65: every task of the year per title preset, with a "ไม่ระบุ" row.
+test("dashboard shows the user's tasks per title preset", async ({ page, makeUser }) => {
+  test.slow();
+  const user = await makeUser();
+  const other = await makeUser();
+  const { data: preset } = await service()
+    .from("task_title_presets")
+    .select("id, name")
+    .is("unit_id", null)
+    .order("sort_order")
+    .limit(1)
+    .single();
+  await seedTasks(user.id, [
+    { title: "หัวข้อเสร็จ", status: "done", startedAt: iso(-2), completedAt: iso(0), titlePresetId: preset!.id, durationMinutes: 30 },
+    { title: "หัวข้อค้าง", status: "in_progress", startedAt: iso(-3), dueDate: bangkok(-1), titlePresetId: preset!.id },
+    { title: "ไม่มีหัวข้อ", status: "short_term" },
+  ]);
+  // Someone else's tasks with the same preset are not counted for this user (RLS).
+  await seedTasks(other.id, [{ title: "ของคนอื่น", status: "short_term", titlePresetId: preset!.id }]);
+
+  await loginAs(page, user);
+  await gotoReady(page, "/dashboard");
+  const card = page.getByTestId("preset-card");
+  await expect(card.getByTestId("preset-legend")).toContainText("ยังไม่เสร็จ");
+
+  const row = card.locator(`tr[data-preset="${preset!.name}"]`);
+  await expect(row).toContainText("หัวข้อกลาง");
+  await expect(row.locator('[data-col="total"]')).toHaveText("2");
+  await expect(row.locator('[data-col="open"]')).toHaveText("1");
+  await expect(row.locator('[data-col="done"]')).toHaveText("1");
+  await expect(row.locator('[data-col="overdue"]')).toHaveText("1");
+  await expect(row.locator('[data-col="minutes"]')).toHaveText("30 นาที(1 งาน)");
+
+  const none = card.locator('tr[data-preset="ไม่ระบุ"]');
+  await expect(none.locator('[data-col="total"]')).toHaveText("1");
+  await expect(none.locator('[data-col="minutes"]')).toHaveText("—");
+  // "ไม่ระบุ" is listed last.
+  await expect(card.locator("tbody tr").last()).toHaveAttribute("data-preset", "ไม่ระบุ");
 });

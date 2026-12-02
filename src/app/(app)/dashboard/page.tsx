@@ -18,14 +18,15 @@ import { requireProfile } from "@/lib/auth";
 import { BOARD_COLUMNS } from "@/lib/board/constants";
 import { loadBoardOwners } from "@/lib/board/load";
 import { currentBoardYear, parseYearParam, yearDateRange, yearLabel, yearOptions } from "@/lib/board/year";
-import { monthSeries, parseSummary, type DashboardSummary } from "@/lib/dashboard/summary";
+import { monthSeries, parseSummary, presetLabels, type DashboardSummary } from "@/lib/dashboard/summary";
 import { parseLeaveSummary } from "@/lib/leave/summary";
 import { managesOthers } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import { CategoryDoneChart, MonthlyDoneChart } from "./charts";
+import { CategoryDoneChart, MonthlyDoneChart, PresetChart } from "./charts";
 import { DashboardFilters } from "./dashboard-filters";
 import { LeaveTable } from "./leave-table";
+import { PresetTable } from "./preset-table";
 
 export const metadata = { title: "Dashboard | Kanban Board บันทึกงาน" };
 // Every page reads the session per request, so it cannot be an instant navigation.
@@ -209,6 +210,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
 
   const months = monthSeries(year, yearType, fiscalStartMonth, summary.monthly);
   const lt = summary.longTerm;
+  const presetNames = presetLabels(summary.presets);
 
   return (
     <div className="flex flex-col gap-6">
@@ -314,6 +316,26 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           </CardContent>
         </Card>
       </div>
+
+      {/* FR-32 / BR-65: every task of the year per title preset */}
+      <Card data-testid="preset-card">
+        <CardHeader>
+          <CardTitle>งานตามหัวข้อ</CardTitle>
+          <CardDescription>งานทั้งหมดของปีแยกตามหัวข้องาน เสร็จและยังไม่เสร็จ</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {summary.presets.length > 0 ? (
+            <>
+              <PresetChart
+                data={summary.presets.map((p, i) => ({ label: presetNames[i], done: p.done, open: p.open, total: p.total }))}
+              />
+              <PresetTable rows={summary.presets} />
+            </>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีงานในปีนี้</p>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <StatTile

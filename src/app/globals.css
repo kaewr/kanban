@@ -79,6 +79,9 @@
   --chart-1: var(--brand-purple);
   --chart-2: var(--brand-gold);
   --chart-bar: #8d38c9; /* single-series bars; validated against the light surface */
+  /* FR-32 done / not-done pair (one hue, two steps; dataviz validator, light surface #fff) */
+  --chart-done: #8d38c9;
+  --chart-open: #c69ae8;
   --chart-grid: #ece8f2;
   --chart-3: #38bdf8;
   --chart-4: #34d399;
@@ -121,6 +124,9 @@
   --chart-1: var(--brand-purple);
   --chart-2: var(--brand-gold);
   --chart-bar: #a466dc; /* dark step inside the lightness band (validated) */
+  /* FR-32 pair, dark surface #1e1a28 (validated; band L 0.48-0.67) */
+  --chart-done: #ac78e2;
+  --chart-open: #71469e;
   --chart-grid: #2c2738;
   --chart-3: #7dd3fc;
   --chart-4: #6ee7b7;
