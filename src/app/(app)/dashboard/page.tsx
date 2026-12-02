@@ -21,6 +21,7 @@ import { currentBoardYear, parseYearParam, yearDateRange, yearLabel, yearOptions
 import { monthSeries, parseSummary, presetLabels, type DashboardSummary } from "@/lib/dashboard/summary";
 import { parseLeaveSummary } from "@/lib/leave/summary";
 import { managesOthers } from "@/lib/roles";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { CategoryDoneChart, MonthlyDoneChart, PresetChart } from "./charts";
@@ -173,12 +174,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
   const adminIds = (owners ?? []).filter((o) => o.role === "admin").map((o) => o.id);
   const adminsWithTasks = new Set<string>();
   if (adminIds.length > 0) {
-    const { data: rows } = await supabase
-      .from("tasks")
-      .select("owner_id")
-      .eq("year", year)
-      .eq("is_deleted", false)
-      .in("owner_id", adminIds);
+    const { data: rows } = await fetchAll((from, to) =>
+      supabase
+        .from("tasks")
+        .select("owner_id")
+        .eq("year", year)
+        .eq("is_deleted", false)
+        .in("owner_id", adminIds)
+        .order("id")
+        .range(from, to),
+    );
     for (const r of rows ?? []) adminsWithTasks.add(r.owner_id);
   }
   const people = owners?.filter((o) => o.role !== "admin" || adminsWithTasks.has(o.id)) ?? null;

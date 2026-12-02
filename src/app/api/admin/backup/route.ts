@@ -2,6 +2,7 @@
 import { apiError, requireAdminApi } from "@/lib/admin/api";
 import { BACKUP_FORMAT, BACKUP_VERSION, backupFileName } from "@/lib/backup/format";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchAll } from "@/lib/supabase/fetch-all";
 
 export async function GET() {
   const { response } = await requireAdminApi();
@@ -9,23 +10,43 @@ export async function GET() {
 
   const supabase = createAdminClient();
   // Soft-deleted tasks and leaves are included so history and the dashboard stay complete.
+  // fetchAll(): each table is read page by page (the API returns at most 1000 rows per request);
+  // the primary key is the last sort key so pages never overlap or skip rows.
   const [profiles, categories, tasks, history, leaves, holidays, presets, reviews, settings] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, username, display_name, role, unit_id, position, year_type, is_active, created_at")
-      .order("created_at"),
-    supabase.from("categories").select("id, name, sort_order, is_active").order("sort_order"),
-    supabase.from("tasks").select("*").order("created_at"),
-    supabase
-      .from("task_history")
-      .select("task_id, from_status, to_status, changed_by, changed_at")
-      .order("changed_at")
-      .order("id"),
-    supabase.from("leaves").select("*").order("start_date"),
-    supabase.from("holidays").select("holiday_date, name, created_at").order("holiday_date"),
+    fetchAll((from, to) =>
+      supabase
+        .from("profiles")
+        .select("id, username, display_name, role, unit_id, position, year_type, is_active, created_at")
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) =>
+      supabase.from("categories").select("id, name, sort_order, is_active").order("sort_order").order("id").range(from, to),
+    ),
+    fetchAll((from, to) => supabase.from("tasks").select("*").order("created_at").order("id").range(from, to)),
+    fetchAll((from, to) =>
+      supabase
+        .from("task_history")
+        .select("task_id, from_status, to_status, changed_by, changed_at")
+        .order("changed_at")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) => supabase.from("leaves").select("*").order("start_date").order("id").range(from, to)),
+    fetchAll((from, to) =>
+      supabase.from("holidays").select("holiday_date, name, created_at").order("holiday_date").range(from, to),
+    ),
     // BR-63: id + unit so tasks.title_preset_id can be restored (mapped by name and unit).
-    supabase.from("task_title_presets").select("id, name, unit_id, sort_order, created_at").order("sort_order"),
-    supabase.from("task_reviews").select("*").order("requested_at"),
+    fetchAll((from, to) =>
+      supabase
+        .from("task_title_presets")
+        .select("id, name, unit_id, sort_order, created_at")
+        .order("sort_order")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAll((from, to) => supabase.from("task_reviews").select("*").order("requested_at").order("id").range(from, to)),
     supabase.from("app_settings").select("fiscal_start_month").maybeSingle(),
   ]);
   const failed = [profiles, categories, tasks, history, leaves, holidays, presets, reviews, settings].find((r) => r.error);

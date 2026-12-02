@@ -1,5 +1,6 @@
 // FR-36: finished work older than the board's recent window, for the archive page.
 // Server only; reads go through RLS like the board.
+import { fetchAll } from "@/lib/supabase/fetch-all";
 import { createClient } from "@/lib/supabase/server";
 import { archiveCutoff } from "./archive";
 import { bangkokDate } from "./dates";
@@ -30,7 +31,9 @@ export async function loadArchive(ownerId: string, yearParam: unknown): Promise<
     supabase.from("app_settings").select("fiscal_start_month").maybeSingle(),
     // BR-31: the owner's year type, as on the board.
     supabase.from("profiles").select("year_type").eq("id", ownerId).maybeSingle(),
-    supabase.from("tasks").select("year").eq("owner_id", ownerId).eq("is_deleted", false),
+    fetchAll((from, to) =>
+      supabase.from("tasks").select("year").eq("owner_id", ownerId).eq("is_deleted", false).order("id").range(from, to),
+    ),
   ]);
   if (settingsRes.error || ownerRes.error || yearsRes.error) throw new Error("โหลดคลังงานเสร็จไม่สำเร็จ");
 
@@ -39,17 +42,21 @@ export async function loadArchive(ownerId: string, yearParam: unknown): Promise<
   const year = parseYearParam(yearParam, current);
   const cutoff = archiveCutoff(bangkokDate(new Date()));
 
-  const tasksRes = await supabase
-    .from("tasks")
-    .select(
-      "id, title, description, completed_at, duration_minutes, document_url, task_title_presets(name), categories(name)",
-    )
-    .eq("owner_id", ownerId)
-    .eq("year", year)
-    .eq("status", "done")
-    .eq("is_deleted", false)
-    .or(`completed_at.is.null,completed_at.lt.${cutoff}`)
-    .order("completed_at", { ascending: false, nullsFirst: false });
+  const tasksRes = await fetchAll((from, to) =>
+    supabase
+      .from("tasks")
+      .select(
+        "id, title, description, completed_at, duration_minutes, document_url, task_title_presets(name), categories(name)",
+      )
+      .eq("owner_id", ownerId)
+      .eq("year", year)
+      .eq("status", "done")
+      .eq("is_deleted", false)
+      .or(`completed_at.is.null,completed_at.lt.${cutoff}`)
+      .order("completed_at", { ascending: false, nullsFirst: false })
+      .order("id")
+      .range(from, to),
+  );
   if (tasksRes.error) throw new Error("โหลดคลังงานเสร็จไม่สำเร็จ");
 
   return {
