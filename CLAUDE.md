@@ -107,6 +107,7 @@ docs/requirements.md     # สเปก
 - เรียงคอลัมน์ (FR-35, BR-67): `sortColumn()` / `arrivalTime()` ใน `src/lib/board/sort.ts`, `useColumnSort()` (localStorage `kanban:column-sort`) / เรียงตามวันแล้ว `onDragEnd` ไม่ reorder ในคอลัมน์เดียวกัน
 - คลังงานเสร็จ (FR-36, BR-68): `isArchivedDone()` / `archiveCutoff()` ใน `src/lib/board/archive.ts` (7 วันตามวันที่ไทย ไม่เก็บใน DB) / บอร์ดซ่อนเฉพาะตอนไม่มีตัวกรอง / หน้า `/archive` (`loadArchive()` ใน `archive-load.ts`, `archiveHref()`) ใช้กติกา `?user=` เดียวกับบอร์ด / `UserMenu` ในหัวเว็บ ออกจากระบบผ่าน `requestLeave()` (`src/lib/leave-request.ts`) ให้ `UnsavedGuard` ถามก่อน
 - งานตรวจบนบอร์ดผู้ตรวจ (FR-37, BR-69..71 — v1.8.0): `tasks.review_of_task_id` / trigger `task_reviews_open_review_task` → `review_task_open()` สร้าง "ตรวจ: …" ใน in_progress, trigger `tasks_sync_review_tasks` ย้ายไป done/ลบตามงานเจ้าของ (security definer, ตั้ง `app.review_sync` ให้ `tasks_log_activity` ข้าม, ข้ามเมื่อ `app.restoring`) / `board_year_of()` = `currentBoardYear()` ฝั่ง SQL / `save_board_changes` ห้ามเปลี่ยนคอลัมน์งานตรวจ, client ล็อกการลาก + เมนู "ไปหน้าตรวจงาน" / `review_decide(..., p_minutes)` / backfill `20261202160000` insert อย่างเดียว
+- แจ้งเตือนทันที (FR-38, BR-72 — v1.9.0): `notifications` อยู่ใน publication `supabase_realtime` / `NotificationBell` (รับ `userId`) สมัคร postgres_changes INSERT กรอง `user_id` (ตั้ง `realtime.setAuth` ก่อน) → โหลด feed + `toast()` (sonner, `<Toaster>` ใน `(app)/layout.tsx` มุมขวาล่าง) + event `kanban:notification` (`src/lib/notifications/live.ts`) ให้ `/reviews` refresh / `data-live` บนกระดิ่งไว้ให้ e2e รอ / ยังดึงทุก 1 นาทีเป็นตัวสำรอง
 - การ์ดกะทัดรัด (FR-25, BR-50): `useCardDensity()` เก็บใน localStorage `kanban:card-density` (ค่าเริ่มต้นตอน SSR = ปกติ) ส่ง `compact` ไปที่ `TaskCardContent`
 - ร่างใน localStorage key `kanban:draft:<ownerId>:<year>` ลบเมื่อบันทึกสำเร็จ / ทิ้ง / ออกจากระบบ (`BoardDraft` โหลดแบบ client-only)
 
@@ -155,6 +156,7 @@ docs/requirements.md     # สเปก
 - [x] Tag ผู้ตรวจ + หน้าตรวจงาน + แจ้งเตือนในระบบ (FR-27) + เวลาที่ใช้เป็นนาที (FR-28) + รายละเอียด/วันเวลาบนการ์ด (FR-29)
 - [x] หัวหน้างาน (FR-21, BR-60) + บุคลากร 4 งาน + ทีมวันนี้/ตัวกรองวันที่ (FR-33, BR-61, 62) (v1.5.0)
 - [x] Dashboard ตามหัวข้องาน (FR-32, BR-65) (v1.6.0)
+- [x] แจ้งเตือนเด้งทันที + toast (FR-38) (v1.9.0) / ยังไม่ทำ (ยังไม่อนุมัติ): บอร์ดอัปเดตเองเมื่อคนอื่นเปลี่ยนงาน (แถบแจ้ง + โหลดอัตโนมัติเมื่อไม่มีรายการค้าง)
 - [x] งานตรวจบนบอร์ดผู้ตรวจ + เวลาที่ใช้ตรวจ (FR-37) (v1.8.0)
 - [x] v1.7.1 แก้จากการตรวจ slop: backup/บอร์ด/คลัง แบ่งหน้า `fetchAll()`, Dashboard ไม่นับ 0 นาที, ข้อความเตือนออกจากระบบ, ล้างความคืบหน้า / ยังเหลือ (ยังไม่อนุมัติ): ลบงานใหม่ระหว่างบันทึกแล้วงานกลับมา, โหลดใหม่ตอนชนไม่อัปเดตประวัติ, ย้าย A→B→A ไม่นับ, restore งานรอตรวจไม่คืน reviewer_id + ทำความสะอาดโค้ด
 - [x] บังคับนาทีเมื่อเข้า done (FR-31 ส่วนแรก) + ลิงก์เอกสาร (FR-34) + เรียงคอลัมน์ (FR-35) + คลังงานเสร็จ/เมนูผู้ใช้ (FR-36) (v1.7.0)

@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import type { TaskPriority } from "@/types/domain";
 import { ReviewItem } from "./review-item";
+import { ReviewsLiveRefresh } from "./reviews-live-refresh";
 
 export const metadata = { title: "ตรวจงาน | Kanban Board บันทึกงาน" };
 // Reads the session per request, so it cannot be an instant navigation.
@@ -74,6 +75,7 @@ export default async function ReviewsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-6">
+      <ReviewsLiveRefresh />
       <div className="flex flex-col gap-1">
         <h1 className="flex items-center gap-2 text-2xl font-semibold">
           <ClipboardCheckIcon className="size-6 text-primary" aria-hidden />

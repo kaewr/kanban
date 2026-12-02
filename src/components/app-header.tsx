@@ -60,7 +60,7 @@ export async function AppHeader() {
     <Shell>
       <AppNav items={items} />
       <ThemeToggle className="ml-auto" />
-      <NotificationBell />
+      <NotificationBell userId={profile.id} />
       <UserMenu displayName={profile.displayName} initials={initials(profile.displayName)} />
     </Shell>
   );
