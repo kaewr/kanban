@@ -30,7 +30,7 @@ export function Board({
   initialDay: string;
   ownerId: string;
   data: BoardData;
-  viewer: { id: string; username: string };
+  viewer: { id: string; username: string; isAdmin?: boolean };
   owner: BoardOwner;
   /** Accounts an admin can switch to (FR-11); empty for normal users. */
   owners: BoardOwner[];
@@ -64,6 +64,7 @@ export function Board({
               years={data.years}
               initialDay={initialDay}
               archiveHref={archiveHref({ user: ownerParam, year: data.year })}
+              canEditArchive={viewer.isAdmin === true}
             />
           </div>
           <BoardDraft ownerId={ownerId} year={data.year} />

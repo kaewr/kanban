@@ -33,9 +33,11 @@ type Props = {
   onClose: () => void;
   categories: BoardCategory[];
   years: number[];
+  /** BR-74: the task is in the archive and the viewer is not an admin (dates and year read-only). */
+  locked?: boolean;
 };
 
-export function TaskDialog({ mode, onClose, categories, years }: Props) {
+export function TaskDialog({ mode, onClose, categories, years, locked = false }: Props) {
   const tasks = useBoardStore((s) => s.tasks);
   const task = mode?.kind === "edit" ? tasks[mode.taskId] : undefined;
   const open = mode !== null && (mode.kind === "create" || task !== undefined);
@@ -51,6 +53,7 @@ export function TaskDialog({ mode, onClose, categories, years }: Props) {
             task={task}
             categories={categories}
             years={years}
+            locked={locked && mode.kind === "edit"}
             onDone={onClose}
           />
         )}
@@ -64,10 +67,11 @@ type FormProps = {
   task: BoardTask | undefined;
   categories: BoardCategory[];
   years: number[];
+  locked: boolean;
   onDone: () => void;
 };
 
-function TaskForm({ status, task, categories, years, onDone }: FormProps) {
+function TaskForm({ status, task, categories, years, locked, onDone }: FormProps) {
   const boardYear = useBoardStore((s) => s.year);
   const createTask = useBoardStore((s) => s.createTask);
   const updateTask = useBoardStore((s) => s.updateTask);
@@ -110,12 +114,19 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
       description: text("description"),
       categoryId: text("categoryId"),
       priority: Number(text("priority")) as TaskPriority,
-      year: Number(text("year")),
-      dueDate: text("dueDate") || null,
+      // BR-74: locked fields are disabled (not in the form): keep the stored values exactly.
+      year: locked && task ? task.year : Number(text("year")),
+      dueDate: locked && task ? task.dueDate : text("dueDate") || null,
       // Shown field: empty clears it. Hidden (other columns): keep what the task has.
       progress: showProgress ? (progress === "" ? null : Number(progress)) : (task?.progress ?? null),
-      startedAt: started ? dateTimeInputToTimestamp(started, task?.startedAt ?? openedAt) : null,
-      completedAt: completed ? dateTimeInputToTimestamp(completed, task?.completedAt ?? openedAt) : null,
+      startedAt:
+        locked && task ? task.startedAt : started ? dateTimeInputToTimestamp(started, task?.startedAt ?? openedAt) : null,
+      completedAt:
+        locked && task
+          ? task.completedAt
+          : completed
+            ? dateTimeInputToTimestamp(completed, task?.completedAt ?? openedAt)
+            : null,
       reviewerId: status === "review" ? text("reviewerId") || null : null,
       durationMinutes: status === "done" && duration !== "" ? Number(duration) : null,
       // An old draft task without a known preset keeps it unless the user picks one.
@@ -138,6 +149,11 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
         <DialogTitle>{isNew ? "เพิ่มงาน" : "แก้ไขงาน"}</DialogTitle>
         <DialogDescription>คอลัมน์: {STATUS_LABEL[status]}</DialogDescription>
       </DialogHeader>
+      {locked && (
+        <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground" data-testid="task-locked-note">
+          งานนี้อยู่ในคลังงานเสร็จ แก้สถานะ วันเวลา กำหนดเสร็จ และปีไม่ได้ แก้ข้อมูลอื่นและเวลาที่ใช้ได้
+        </p>
+      )}
 
       {(choices.unit.length > 0 || choices.shared.length > 0 || choices.extra) && (
         <Field id="task-preset" label="หัวข้องาน">
@@ -238,7 +254,13 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
         </Field>
 
         <Field id="task-year" label="ปี" error={errors.year}>
-          <NativeSelect id="task-year" name="year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
+          <NativeSelect
+            id="task-year"
+            name="year"
+            value={year}
+            disabled={locked}
+            onChange={(e) => setYear(Number(e.target.value))}
+          >
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}
@@ -252,6 +274,7 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
             id="task-due"
             name="dueDate"
             type="date"
+            disabled={locked}
             // New tasks default to today, except long-term work (BR-52).
             defaultValue={task ? (task.dueDate ?? "") : status === "long_term" ? "" : today}
           />
@@ -285,6 +308,7 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
               id="task-started"
               name="startedAt"
               type="datetime-local"
+              disabled={locked}
               defaultValue={task?.startedAt ? toDateTimeInput(task.startedAt) : needsStart ? now : ""}
               aria-invalid={Boolean(errors.startedAt)}
               aria-describedby={errors.startedAt ? "task-started-error" : undefined}
@@ -298,6 +322,7 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
               id="task-completed"
               name="completedAt"
               type="datetime-local"
+              disabled={locked}
               defaultValue={task?.completedAt ? toDateTimeInput(task.completedAt) : status === "done" ? now : ""}
               aria-invalid={Boolean(errors.completedAt)}
               aria-describedby={errors.completedAt ? "task-completed-error" : undefined}

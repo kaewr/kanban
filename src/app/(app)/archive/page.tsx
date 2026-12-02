@@ -2,11 +2,12 @@ import { ArchiveIcon, KanbanIcon } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
-import { loadArchive } from "@/lib/board/archive-load";
-import { loadBoardOwners } from "@/lib/board/load";
+import { PresetInfoProvider } from "@/components/board/preset-context";
+import { loadBoard, loadBoardOwners } from "@/lib/board/load";
 import { yearLabel } from "@/lib/board/year";
 import { managesOthers } from "@/lib/roles";
 import { boardHref } from "@/lib/routes";
+import { BoardStoreProvider } from "@/stores/board-store-provider";
 import { ArchiveFilters } from "./archive-filters";
 import { ArchiveTable } from "./archive-table";
 
@@ -30,7 +31,9 @@ export default async function ArchivePage({ searchParams }: PageProps<"/archive"
   }
   const isForeign = owner.id !== profile.id;
 
-  const data = await loadArchive(owner.id, year);
+  // Same data as the board (FR-40): the dialog needs categories, presets and history; the
+  // archive rule (BR-68) is applied on the client with the board's own helper.
+  const data = await loadBoard(owner.id, year);
 
   return (
     <div className="flex flex-col gap-4">
@@ -63,9 +66,17 @@ export default async function ArchivePage({ searchParams }: PageProps<"/archive"
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        ต้องการแก้ไขงานในคลัง: ค้นหาชื่องานในช่องค้นหาบนบอร์ด งานในคลังจะแสดงในคอลัมน์ &ldquo;เสร็จแล้ว&rdquo;
+        กดที่งานเพื่อดูรายละเอียดและแก้ไข (บันทึกทันที) แก้ชื่อ รายละเอียด หมวดหมู่ หัวข้อ ลิงก์ และเวลาที่ใช้ได้ ส่วนสถานะ
+        วันเวลา และกำหนดเสร็จแก้ได้เฉพาะผู้ดูแลระบบ
       </p>
-      <ArchiveTable key={`${owner.id}:${data.year}`} tasks={data.tasks} />
+      <BoardStoreProvider
+        key={`${owner.id}:${data.year}`}
+        init={{ ownerId: owner.id, year: data.year, tasks: data.tasks, history: data.history }}
+      >
+        <PresetInfoProvider presets={data.titlePresets} ownerUnit={data.ownerUnit}>
+          <ArchiveTable categories={data.categories} years={data.years} canEditArchive={profile.role === "admin"} />
+        </PresetInfoProvider>
+      </BoardStoreProvider>
     </div>
   );
 }

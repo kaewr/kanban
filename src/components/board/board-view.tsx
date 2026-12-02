@@ -47,7 +47,7 @@ import { CardDensityToggle } from "./card-density-toggle";
 import { useCardDensity } from "./use-card-density";
 import { useColumnSort } from "./use-column-sort";
 import { sortColumn } from "@/lib/board/sort";
-import { isArchivedDone } from "@/lib/board/archive";
+import { isArchiveLocked, isArchivedDone } from "@/lib/board/archive";
 
 type Columns = Record<TaskStatus, BoardTask[]>;
 
@@ -73,6 +73,7 @@ export function BoardView({
   years,
   initialDay = "",
   archiveHref,
+  canEditArchive = false,
 }: {
   categories: BoardCategory[];
   years: number[];
@@ -80,6 +81,8 @@ export function BoardView({
   initialDay?: string;
   /** FR-36: where finished work older than 7 days is listed. */
   archiveHref: string;
+  /** BR-74: admins may still move archived work and change its dates. */
+  canEditArchive?: boolean;
 }) {
   const tasks = useBoardStore((s) => s.tasks);
   const history = useBoardStore((s) => s.history);
@@ -174,6 +177,10 @@ export function BoardView({
     onDragCancel: ({ active }) => `ยกเลิกการย้ายงาน ${titleOf(active.id)}`,
   };
 
+  // BR-70 / BR-74: cards that cannot change column by hand.
+  const archiveLocked = (t: BoardTask) => isArchiveLocked(t, today, canEditArchive);
+  const columnLocked = (t: BoardTask) => Boolean(t.reviewOfTaskId) || archiveLocked(t);
+
   function onDragStart(event: DragStartEvent) {
     setActiveId(String(event.active.id));
   }
@@ -192,8 +199,8 @@ export function BoardView({
     const overTask = tasks[String(over.id)];
     const toStatus = columnStatus(over.id) ?? overTask?.status;
     if (!toStatus) return;
-    // FR-37 / BR-70: a review task's column follows the reviewed task (reordering is fine).
-    if (task.reviewOfTaskId && toStatus !== task.status) return;
+    // FR-37 / BR-70 (review tasks) and BR-74 (archived work): column locked; reordering is fine.
+    if (columnLocked(task) && toStatus !== task.status) return;
 
     // FR-35: a column ordered by date cannot be reordered by hand.
     const sorted = (sorts[toStatus] ?? "position") !== "position";
@@ -235,7 +242,7 @@ export function BoardView({
     const list = columns[to].filter((t) => t.id !== id);
     const position = positionBetween(list[list.length - 1]?.position, undefined);
     const task = tasks[id];
-    if (task?.reviewOfTaskId) return; // FR-37 / BR-70
+    if (task && columnLocked(task)) return; // FR-37 / BR-70, BR-74
     if (to === "done" && task && task.status !== "done") {
       setPendingDone({ id, title: task.title, position });
       return;
@@ -286,6 +293,7 @@ export function BoardView({
           {BOARD_COLUMNS.map((column) => (
             <BoardColumn
               key={column.status}
+              isMoveLocked={archiveLocked}
               status={column.status}
               label={column.label}
               hint={column.hint}
@@ -335,7 +343,13 @@ export function BoardView({
         </DragOverlay>
       </DndContext>
 
-      <TaskDialog mode={dialog} onClose={() => setDialog(null)} categories={categories} years={years} />
+      <TaskDialog
+        mode={dialog}
+        onClose={() => setDialog(null)}
+        categories={categories}
+        years={years}
+        locked={dialog?.kind === "edit" && Boolean(tasks[dialog.taskId]) && archiveLocked(tasks[dialog.taskId])}
+      />
       <DeleteTaskDialog taskId={deletingId} onClose={() => setDeletingId(null)} />
       <ReviewerPickerDialog taskId={pickingFor} onClose={() => setPickingFor(null)} />
       <DurationPromptDialog

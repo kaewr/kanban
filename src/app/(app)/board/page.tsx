@@ -38,7 +38,7 @@ export default async function BoardPage({ searchParams }: PageProps<"/board">) {
       key={`${owner.id}:${data.year}`}
       ownerId={owner.id}
       data={data}
-      viewer={{ id: profile.id, username: profile.username }}
+      viewer={{ id: profile.id, username: profile.username, isAdmin: profile.role === "admin" }}
       owner={owner}
       owners={owners}
       todayNotice={todayNotice}

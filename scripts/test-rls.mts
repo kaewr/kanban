@@ -499,10 +499,13 @@ async function main(): Promise<void> {
   console.log("\nDuration minutes (BR-57)");
   {
     const id = randomUUID();
+    // Recent dates: work finished before the last 7 days is locked in the archive (BR-74).
+    const recentStart = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const recentDone = new Date(Date.now() - 3_600_000).toISOString();
     const item = (op: "create" | "update", status: string, duration: number | null, version = 1) => ({
       op, id, version, owner_id: a.id, title: "งานเสร็จย้อนหลัง", description: null, status,
       category_id: category.id, priority: 2, year: YEAR, due_date: null, progress: null, position: 1,
-      started_at: "2026-11-20T02:00:00Z", completed_at: status === "done" ? "2026-11-20T03:00:00Z" : null,
+      started_at: recentStart, completed_at: status === "done" ? recentDone : null,
       reviewer_id: null, duration_minutes: duration,
       moves: op === "create" ? [{ from: null, to: status, moved_at: new Date().toISOString() }] : [{ from: "done", to: status, moved_at: new Date().toISOString() }],
     });

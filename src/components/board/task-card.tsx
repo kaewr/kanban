@@ -330,9 +330,21 @@ type SortableProps = {
   onDelete: () => void;
   onMove: (to: TaskStatus) => void;
   compact: boolean;
+  /** BR-74: archived (non-admin): no "ย้ายไป". */
+  moveLocked?: boolean;
 };
 
-export function SortableTaskCard({ task, categoryName, unsaved, due, onEdit, onDelete, onMove, compact }: SortableProps) {
+export function SortableTaskCard({
+  task,
+  categoryName,
+  unsaved,
+  due,
+  onEdit,
+  onDelete,
+  onMove,
+  compact,
+  moveLocked = false,
+}: SortableProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id });
 
   // React events bubble out of portals to the card, so stop them here: the menu must
@@ -362,6 +374,12 @@ export function SortableTaskCard({ task, categoryName, unsaved, due, onEdit, onD
             <ClipboardCheckIcon aria-hidden />
             ไปหน้าตรวจงาน
           </DropdownMenuItem>
+        ) : moveLocked ? (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="font-normal text-muted-foreground" data-testid="task-archive-locked">
+              อยู่ในคลังงานเสร็จ ย้ายคอลัมน์ไม่ได้
+            </DropdownMenuLabel>
+          </DropdownMenuGroup>
         ) : (
         /* Fallback for moving without dragging (phones, keyboard, screen readers). */
         <DropdownMenuGroup>

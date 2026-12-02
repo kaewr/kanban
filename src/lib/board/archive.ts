@@ -18,14 +18,21 @@ export function firstRecentDay(today: string): string {
   return shiftDate(today, -(RECENT_DONE_DAYS - 1));
 }
 
-/** The instant the board's "recent" window starts (Bangkok midnight), for SQL filters. */
-export function archiveCutoff(today: string): string {
-  return `${firstRecentDay(today)}T00:00:00+07:00`;
-}
-
 /** A done task finished before the recent window (or with no finish time) belongs to the archive. */
 export function isArchivedDone(task: Pick<BoardTask, "status" | "completedAt">, today: string): boolean {
   if (task.status !== "done") return false;
   if (!task.completedAt) return true;
   return daysBetween(bangkokDate(task.completedAt), today) >= RECENT_DONE_DAYS;
+}
+
+/**
+ * BR-74: archived work is locked for everyone but admins: its column, dates and year stay as they
+ * are (save_board_changes enforces the same). Unsaved new tasks are never locked.
+ */
+export function isArchiveLocked(
+  task: Pick<BoardTask, "status" | "completedAt" | "isNew">,
+  today: string,
+  canEditArchive: boolean,
+): boolean {
+  return !canEditArchive && !task.isNew && isArchivedDone(task, today);
 }

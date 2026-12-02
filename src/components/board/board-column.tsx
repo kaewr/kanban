@@ -51,6 +51,8 @@ type Props = {
   /** FR-35 order of this column. */
   sort: ColumnSort;
   onSort: (sort: ColumnSort) => void;
+  /** BR-74: cards whose column is locked (archived work, non-admin). */
+  isMoveLocked?: (task: BoardTask) => boolean;
   /** FR-36 ("เสร็จแล้ว"): finished work older than 7 days, listed in the archive. */
   archive?: { count: number; href: string } | null;
 };
@@ -110,6 +112,7 @@ export function BoardColumn({
   sort,
   onSort,
   archive = null,
+  isMoveLocked,
 }: Props) {
   // The whole column (header included) accepts drops.
   const { setNodeRef } = useDroppable({ id: `${COLUMN_ID_PREFIX}${status}` });
@@ -192,6 +195,7 @@ export function BoardColumn({
                 onDelete={() => onDelete(task.id)}
                 onMove={(to) => onMove(task.id, to)}
                 compact={compact}
+                moveLocked={isMoveLocked?.(task) ?? false}
               />
             ))}
           </ol>
