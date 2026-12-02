@@ -1,25 +1,19 @@
 "use server";
 
 import { getCurrentProfile } from "@/lib/auth";
-import { listPeople } from "@/lib/people";
 import { createClient } from "@/lib/supabase/server";
+import { toItems, type NotificationItem } from "./items";
+import { BELL_SIZE } from "./live";
 
 // BR-56: in-app notifications. RLS returns only the caller's rows; the caller may only
 // set read_at (column grant).
 
-export type NotificationItem = {
-  id: number;
-  kind: string;
-  actor: string;
-  taskTitle: string;
-  message: string | null;
-  createdAt: string;
-  read: boolean;
-};
+export type { NotificationItem } from "./items";
 
-export type NotificationFeed = { unread: number; items: NotificationItem[] };
+/** `hiddenUnread`: unread notifications older than the ones in `items` (FR-39). */
+export type NotificationFeed = { unread: number; hiddenUnread: number; items: NotificationItem[] };
 
-const EMPTY: NotificationFeed = { unread: 0, items: [] };
+const EMPTY: NotificationFeed = { unread: 0, hiddenUnread: 0, items: [] };
 
 export async function loadNotifications(): Promise<NotificationFeed> {
   // Never throws or redirects: the bell polls in the background.
@@ -32,7 +26,7 @@ export async function loadNotifications(): Promise<NotificationFeed> {
       .select("id, kind, actor_id, task_title, message, created_at, read_at")
       .eq("user_id", profile.id)
       .order("created_at", { ascending: false })
-      .limit(15),
+      .limit(BELL_SIZE),
     supabase
       .from("notifications")
       .select("id", { count: "exact", head: true })
@@ -41,21 +35,23 @@ export async function loadNotifications(): Promise<NotificationFeed> {
   ]);
   if (listRes.error || unreadRes.error) return EMPTY;
 
-  const names = listRes.data.some((n) => n.actor_id)
-    ? new Map((await listPeople()).map((p) => [p.id, p.name]))
-    : new Map<string, string>();
-  return {
-    unread: unreadRes.count ?? 0,
-    items: listRes.data.map((n) => ({
-      id: n.id,
-      kind: n.kind,
-      actor: (n.actor_id && names.get(n.actor_id)) || "ระบบ",
-      taskTitle: n.task_title,
-      message: n.message,
-      createdAt: n.created_at,
-      read: n.read_at !== null,
-    })),
-  };
+  const items = await toItems(listRes.data);
+  const unread = unreadRes.count ?? 0;
+  return { unread, hiddenUnread: Math.max(0, unread - items.filter((n) => !n.read).length), items };
+}
+
+/** FR-39: marks only the given notifications (the ones the person saw) as read. */
+export async function markNotificationsRead(ids: number[]): Promise<void> {
+  const profile = await getCurrentProfile();
+  const clean = ids.filter((id) => Number.isSafeInteger(id)).slice(0, 100);
+  if (!profile || clean.length === 0) return;
+  const supabase = await createClient();
+  await supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", profile.id)
+    .in("id", clean)
+    .is("read_at", null);
 }
 
 export async function markAllNotificationsRead(): Promise<void> {

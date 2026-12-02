@@ -17,6 +17,8 @@ export const ROUTES = {
   team: "/team",
   changelog: "/changelog",
   profile: "/profile",
+  /** FR-39: every notification, paged. */
+  notifications: "/notifications",
   /** FR-36: finished work older than the board's last 7 days. */
   archive: "/archive",
 } as const;

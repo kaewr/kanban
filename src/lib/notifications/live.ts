@@ -23,3 +23,9 @@ export function freshNotifications<T extends { id: number; read: boolean }>(
     .slice(0, MAX_TOASTS)
     .reverse();
 }
+
+/** Rows in the bell (BR-56). The rest are on /notifications (FR-39). */
+export const BELL_SIZE = 15;
+
+/** /notifications marked rows read: the bell reloads its count. */
+export const NOTIFICATIONS_READ_EVENT = "kanban:notifications-read";

@@ -14,8 +14,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { loadNotifications, markAllNotificationsRead, type NotificationFeed } from "@/lib/notifications/actions";
-import { NOTIFICATION_EVENT, freshNotifications, type NotificationEventDetail } from "@/lib/notifications/live";
+import { loadNotifications, markNotificationsRead, type NotificationFeed } from "@/lib/notifications/actions";
+import {
+  NOTIFICATION_EVENT,
+  NOTIFICATIONS_READ_EVENT,
+  freshNotifications,
+  type NotificationEventDetail,
+} from "@/lib/notifications/live";
+import { ROUTES } from "@/lib/routes";
+import Link from "next/link";
 import { notificationHref, notificationText } from "@/lib/reviews";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -37,7 +44,7 @@ const timeAgo = (iso: string) =>
  */
 export function NotificationBell({ userId }: { userId: string }) {
   const router = useRouter();
-  const [feed, setFeed] = useState<NotificationFeed>({ unread: 0, items: [] });
+  const [feed, setFeed] = useState<NotificationFeed>({ unread: 0, hiddenUnread: 0, items: [] });
   // Realtime connected (also lets tests wait for the subscription).
   const [live, setLive] = useState(false);
   // Latest router for toast actions without re-subscribing.
@@ -70,10 +77,13 @@ export function NotificationBell({ userId }: { userId: string }) {
     const onVisible = () => {
       if (document.visibilityState === "visible") void load();
     };
+    const onRead = () => void load(); // /notifications marked some as read
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(NOTIFICATIONS_READ_EVENT, onRead);
     return () => {
       window.clearTimeout(first);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(NOTIFICATIONS_READ_EVENT, onRead);
     };
   }, [load]);
 
@@ -120,10 +130,14 @@ export function NotificationBell({ userId }: { userId: string }) {
   }, [live, load]);
 
   function onOpenChange(open: boolean) {
-    if (!open || feed.unread === 0) return;
-    // Opening the list counts as reading it; the dots stay until the next refresh.
-    setFeed((f) => ({ ...f, unread: 0 }));
-    markAllNotificationsRead().catch(() => {});
+    // FR-39: opening the list reads only what it shows; older unread ones stay counted.
+    const shown = feed.items.filter((n) => !n.read).map((n) => n.id);
+    if (!open || shown.length === 0) return;
+    setFeed((f) => ({ ...f, unread: Math.max(0, f.unread - shown.length) })); // dots stay until the next load
+    // Reload afterwards: a load started before this (e.g. on connect) may land late with the old count.
+    markNotificationsRead(shown)
+      .then(() => load())
+      .catch(() => {});
   }
 
   const label = feed.unread > 0 ? `การแจ้งเตือน ยังไม่อ่าน ${feed.unread} รายการ` : "การแจ้งเตือน";
@@ -182,6 +196,16 @@ export function NotificationBell({ userId }: { userId: string }) {
             ))
           )}
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        {/* FR-39: everything else is on /notifications */}
+        {feed.hiddenUnread > 0 && (
+          <p className="px-2 pt-1 text-xs text-muted-foreground" data-testid="notification-hidden-unread">
+            และอีก {feed.hiddenUnread} รายการที่ยังไม่อ่าน
+          </p>
+        )}
+        <DropdownMenuItem render={<Link href={ROUTES.notifications} />} className="justify-center text-primary">
+          ดูทั้งหมด
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
