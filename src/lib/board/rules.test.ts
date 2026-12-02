@@ -120,7 +120,7 @@ describe("duration minutes (BR-57)", () => {
 
   it("is required only when creating straight in done", () => {
     expect(validateTaskInput(done, "done", true).durationMinutes).toBe("กรุณากรอกเวลาที่ใช้ (นาที)");
-    expect(validateTaskInput(done, "done", false).durationMinutes).toBeUndefined();
+    expect(validateTaskInput(done, "done", false).durationMinutes).toBe("กรุณากรอกเวลาที่ใช้ (นาที)");
     expect(validateTaskInput({ ...done, completedAt: null }, "in_progress", true).durationMinutes).toBeUndefined();
   });
 
@@ -138,27 +138,30 @@ describe("duration minutes (BR-57)", () => {
   });
 });
 
-describe("missingDuration (BR-57 fix)", () => {
+describe("missingDuration (BR-57, 2 Dec 2026)", () => {
   const at = "2026-11-24T02:00:00.000Z";
   const base = { isNew: true, isDeleted: false, status: "done" as const, durationMinutes: null };
+  const intoDone = [
+    { from: null, to: "short_term" as const, movedAt: at },
+    { from: "short_term" as const, to: "done" as const, movedAt: at },
+  ];
 
-  it("flags a new task created straight in done without minutes", () => {
+  it("flags new tasks in done without minutes, however they got there", () => {
     expect(missingDuration({ ...base, moves: [{ from: null, to: "done", movedAt: at }] })).toBe(true);
+    expect(missingDuration({ ...base, moves: intoDone })).toBe(true);
   });
 
-  it("does not flag a new task created elsewhere and moved to done", () => {
-    const moves = [
-      { from: null, to: "short_term" as const, movedAt: at },
-      { from: "short_term" as const, to: "done" as const, movedAt: at },
-    ];
-    expect(missingDuration({ ...base, moves })).toBe(false);
+  it("flags a saved task moved into done without minutes, or with 0", () => {
+    const moves = [{ from: "review" as const, to: "done" as const, movedAt: at }];
+    expect(missingDuration({ ...base, isNew: false, moves })).toBe(true);
+    expect(missingDuration({ ...base, isNew: false, durationMinutes: 0, moves })).toBe(true);
   });
 
-  it("does not flag saved tasks, tasks with minutes, or other columns", () => {
-    const moves = [{ from: null, to: "done" as const, movedAt: at }];
-    expect(missingDuration({ ...base, isNew: false, moves })).toBe(false);
-    expect(missingDuration({ ...base, durationMinutes: 30, moves })).toBe(false);
-    expect(missingDuration({ ...base, isDeleted: true, moves })).toBe(false);
+  it("leaves saved done tasks that did not move, tasks with minutes, deleted ones and other columns", () => {
+    expect(missingDuration({ ...base, isNew: false, moves: [] })).toBe(false);
+    expect(missingDuration({ ...base, isNew: false, durationMinutes: 0, moves: [] })).toBe(false);
+    expect(missingDuration({ ...base, durationMinutes: 30, moves: intoDone })).toBe(false);
+    expect(missingDuration({ ...base, isDeleted: true, moves: intoDone })).toBe(false);
     expect(missingDuration({ ...base, status: "in_progress", moves: [{ from: null, to: "in_progress", movedAt: at }] })).toBe(false);
   });
 

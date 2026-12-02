@@ -1,7 +1,7 @@
 // M6: FR-09 (save, transaction, conflicts), FR-10 (leave warnings, drafts), FR-11 history attribution
 import type { Page } from "@playwright/test";
 import { expect, gotoReady, loginAs, logout, test } from "./fixtures";
-import { card, cardByTitle, column, unsavedCount } from "./support/board";
+import { answerDurationPrompt, card, cardByTitle, column, unsavedCount } from "./support/board";
 import { editElsewhere, firstCategory, historyOf, seedTasks, tasksOf } from "./support/tasks";
 import { signedInClient } from "./support/users";
 import type { Json } from "../src/types/database";
@@ -11,6 +11,8 @@ async function moveWithMenu(page: Page, title: string, to: string) {
   await page.getByRole("menuitem", { name: to }).click();
   // BR-53: moving into review asks for a reviewer; these tests skip it.
   if (to === "รอตรวจสอบ") await page.getByRole("dialog", { name: "ส่งให้ใครตรวจ?" }).getByRole("button", { name: "ข้าม" }).click();
+  // BR-57: moving into done asks for minutes.
+  if (to === "เสร็จแล้ว") await answerDurationPrompt(page, 30);
 }
 
 async function save(page: Page) {

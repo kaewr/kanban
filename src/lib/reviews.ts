@@ -28,7 +28,7 @@ export function notificationText(kind: string, actor: string): string {
     case "review_commented":
       return `${actor} ให้ความเห็นงานของคุณ`;
     case "review_approved":
-      return `${actor} ตรวจผ่านงานของคุณ`;
+      return `${actor} ตรวจผ่านงานของคุณ — กรุณากรอกเวลาที่ใช้ (นาที)`;
     case "review_returned":
       return `${actor} ส่งงานกลับให้แก้`;
     default:

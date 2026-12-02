@@ -1,10 +1,11 @@
-// Fix 24 Nov 2026 (BR-57): tasks added in another column and moved to "เสร็จแล้ว" before
-// saving must save without minutes; a task entered straight in done without minutes
-// (e.g. from an old draft) is named in the error instead of a generic failure.
+// BR-57 (changed 2 Dec 2026): every task entering "เสร็จแล้ว" asks for minutes first
+// (cancel = the card stays put); old done tasks without minutes read "0 นาที"; a task entered
+// straight in done without minutes (e.g. from an old draft) is named in the error.
 import type { Page } from "@playwright/test";
 import { expect, loginAs, test } from "./fixtures";
-import { cardByTitle, column, unsavedCount } from "./support/board";
-import { currentYear, firstCategory, tasksOf } from "./support/tasks";
+import { answerDurationPrompt, cardByTitle, column, unsavedCount } from "./support/board";
+import { currentYear, firstCategory, seedTasks, tasksOf } from "./support/tasks";
+import { signedInClient } from "./support/users";
 
 async function addTask(page: Page, columnLabel: string, title: string, categoryId: string) {
   await page.getByRole("button", { name: `เพิ่มงานใน ${columnLabel}` }).click();
@@ -15,24 +16,73 @@ async function addTask(page: Page, columnLabel: string, title: string, categoryI
   await expect(dialog).toHaveCount(0);
 }
 
-test("several new tasks moved to done before saving are saved together", async ({ page, makeUser }) => {
+test("moving tasks to done asks for minutes; cancel keeps the card where it was", async ({ page, makeUser }) => {
   test.slow();
   const user = await makeUser();
   const category = await firstCategory();
   await loginAs(page, user);
 
-  for (const title of ["งานหนึ่ง", "งานสอง", "งานสาม"]) {
+  await addTask(page, "งานค้างระยะสั้น", "ยกเลิกได้", category.id);
+  await cardByTitle(page, "ยกเลิกได้").getByRole("button", { name: "ตัวเลือกงาน ยกเลิกได้" }).click();
+  await page.getByRole("menuitem", { name: "เสร็จแล้ว" }).click();
+  const prompt = page.getByRole("dialog");
+  await prompt.getByRole("button", { name: "ย้ายไปเสร็จแล้ว" }).click();
+  await expect(prompt.getByText("กรุณากรอกเวลาที่ใช้เป็นจำนวนเต็ม", { exact: false })).toBeVisible();
+  await prompt.getByRole("button", { name: "ยกเลิก" }).click();
+  await expect(cardByTitle(column(page, "short_term"), "ยกเลิกได้")).toBeVisible();
+
+  for (const [title, minutes] of [["งานหนึ่ง", 15], ["งานสอง", 90]] as const) {
     await addTask(page, "งานค้างระยะสั้น", title, category.id);
     await cardByTitle(page, title).getByRole("button", { name: `ตัวเลือกงาน ${title}` }).click();
     await page.getByRole("menuitem", { name: "เสร็จแล้ว" }).click();
+    await answerDurationPrompt(page, minutes);
   }
-  await expect(column(page, "done").locator("li[data-task-id]")).toHaveCount(3);
+  await expect(column(page, "done").locator("li[data-task-id]")).toHaveCount(2);
+  await expect(cardByTitle(column(page, "done"), "งานสอง").getByTestId("task-duration")).toHaveText("1 ชม. 30 นาที");
 
   await page.getByRole("button", { name: "บันทึก", exact: true }).click();
   await expect(unsavedCount(page)).toHaveText("บันทึกแล้ว");
   const rows = await tasksOf(user.id);
-  expect(rows.map((r) => r.status)).toEqual(["done", "done", "done"]);
-  expect(rows.every((r) => r.duration_minutes === null)).toBe(true);
+  expect(Object.fromEntries(rows.map((r) => [r.title, [r.status, r.duration_minutes]]))).toEqual({
+    ยกเลิกได้: ["short_term", null],
+    งานหนึ่ง: ["done", 15],
+    งานสอง: ["done", 90],
+  });
+});
+
+test("old done tasks without minutes show 0 and need minutes when edited", async ({ page, makeUser }) => {
+  const user = await makeUser();
+  const now = new Date().toISOString();
+  await seedTasks(user.id, [{ title: "งานเก่า", status: "done", startedAt: now, completedAt: now }]);
+  await loginAs(page, user);
+
+  const old = cardByTitle(column(page, "done"), "งานเก่า");
+  await expect(old.getByTestId("task-duration")).toHaveText("0 นาที");
+  await old.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "ตกลง" }).click();
+  await expect(dialog.getByText("กรุณากรอกเวลาที่ใช้ (นาที)")).toBeVisible();
+  await dialog.getByLabel("ใช้เวลา (นาที)").fill("20");
+  await dialog.getByRole("button", { name: "ตกลง" }).click();
+  await expect(old.getByTestId("task-duration")).toHaveText("20 นาที");
+});
+
+test("the database refuses a task moved into done without minutes", async ({ makeUser }) => {
+  const user = await makeUser();
+  const [task] = await seedTasks(user.id, [{ title: "ข้ามหน้าต่าง", status: "in_progress", startedAt: new Date().toISOString() }]);
+  const client = await signedInClient(user);
+  const { error } = await client.rpc("save_board_changes", {
+    p_changes: {
+      tasks: [{
+        op: "update", id: task.id, version: task.version, title: task.title, description: null, status: "done",
+        category_id: task.category_id, priority: task.priority, year: task.year, due_date: null, progress: null,
+        position: task.position, started_at: task.started_at, completed_at: null, reviewer_id: null,
+        duration_minutes: null, moves: [{ from: "in_progress", to: "done", moved_at: new Date().toISOString() }],
+      }],
+    },
+  });
+  expect(error?.message).toContain('กรุณากรอกเวลาที่ใช้ (นาที) ของงาน "ข้ามหน้าต่าง"');
+  expect((await tasksOf(user.id))[0]?.status).toBe("in_progress");
 });
 
 test("a draft from before BR-57 names the task that needs minutes, then saves once filled", async ({ page, makeUser }) => {

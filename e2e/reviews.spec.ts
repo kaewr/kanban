@@ -26,7 +26,7 @@ async function save(page: Page) {
 }
 
 async function taskRow(ownerId: string, title: string) {
-  const { data } = await service().from("tasks").select("status, reviewer_id").eq("owner_id", ownerId).eq("title", title).single();
+  const { data } = await service().from("tasks").select("status, reviewer_id, duration_minutes").eq("owner_id", ownerId).eq("title", title).single();
   return data;
 }
 
@@ -47,7 +47,7 @@ test.describe("review tags", () => {
     const { data: before } = await service().from("task_reviews").select("id").eq("owner_id", owner.id);
     expect(before).toHaveLength(0);
     await save(ownerPage);
-    expect(await taskRow(owner.id, "สรุปผลการประชุม")).toEqual({ status: "review", reviewer_id: reviewer.id });
+    expect(await taskRow(owner.id, "สรุปผลการประชุม")).toMatchObject({ status: "review", reviewer_id: reviewer.id });
 
     const reviewerPage = await browser.newPage();
     await loginAs(reviewerPage, reviewer);
@@ -66,7 +66,7 @@ test.describe("review tags", () => {
     await item.getByRole("button", { name: "ส่งกลับแก้" }).click();
     await expect(item).toHaveCount(0);
     await expect(reviewerPage.getByTestId("review-done")).toContainText("ส่งกลับแก้");
-    expect(await taskRow(owner.id, "สรุปผลการประชุม")).toEqual({ status: "in_progress", reviewer_id: null });
+    expect(await taskRow(owner.id, "สรุปผลการประชุม")).toMatchObject({ status: "in_progress", reviewer_id: null });
 
     await ownerPage.reload();
     await expect(ownerPage.getByTestId("notification-count")).toHaveText("1");
@@ -112,10 +112,14 @@ test.describe("review tags", () => {
     await item.getByRole("button", { name: "ผ่าน" }).click();
     await expect(item).toHaveCount(0);
     expect((await taskRow(owner.id, "รายงานไตรมาส"))?.status).toBe("done");
+    // BR-57: the reviewer does not know the owner's minutes -> 0 until the owner fills them in.
+    expect((await taskRow(owner.id, "รายงานไตรมาส"))?.duration_minutes).toBe(0);
     await ownerPage.reload();
     await expect(ownerPage.locator('section[data-status="done"]')).toContainText("รายงานไตรมาส");
     await ownerPage.getByTestId("notification-bell").click();
-    await expect(ownerPage.getByTestId("notification-item").first()).toContainText(`${reviewer.displayName} ตรวจผ่านงานของคุณ`);
+    await expect(ownerPage.getByTestId("notification-item").first()).toContainText(
+      `${reviewer.displayName} ตรวจผ่านงานของคุณ — กรุณากรอกเวลาที่ใช้ (นาที)`,
+    );
 
     await ownerPage.close();
     await reviewerPage.close();

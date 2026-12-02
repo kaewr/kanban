@@ -8,6 +8,7 @@ import {
   mouseDrag,
   titlesIn,
   unsavedCount,
+  answerDurationPrompt,
 } from "./support/board";
 import { currentYear, firstCategory, seedTasks, tasksOf } from "./support/tasks";
 import { service } from "./support/users";
@@ -105,13 +106,16 @@ test.describe("FR-07 create / edit / delete", () => {
     const { data } = await service().from("tasks").select("duration_minutes").eq("owner_id", user.id).single();
     expect(data?.duration_minutes).toBe(90);
 
-    // Optional afterwards: edit it, or clear it.
+    // Still required afterwards (BR-57, 2 Dec 2026): can be changed but not cleared.
     await created.click();
     const edit = page.getByRole("dialog");
-    await expect(edit.getByLabel("ใช้เวลา (นาที) ไม่บังคับ")).toHaveValue("90");
-    await edit.getByLabel("ใช้เวลา (นาที) ไม่บังคับ").fill("");
+    await expect(edit.getByLabel("ใช้เวลา (นาที)")).toHaveValue("90");
+    await edit.getByLabel("ใช้เวลา (นาที)").fill("");
     await edit.getByRole("button", { name: "ตกลง" }).click();
-    await expect(created.getByTestId("task-duration")).toHaveCount(0);
+    await expect(edit.getByText("กรุณากรอกเวลาที่ใช้ (นาที)")).toBeVisible();
+    await edit.getByLabel("ใช้เวลา (นาที)").fill("75");
+    await edit.getByRole("button", { name: "ตกลง" }).click();
+    await expect(created.getByTestId("task-duration")).toHaveText("1 ชม. 15 นาที");
   });
 
   test("edits a task by clicking the card", async ({ page, makeUser }) => {
@@ -156,7 +160,9 @@ test.describe("FR-08 drag and drop", () => {
     await expect(card(page, task.id).getByTestId("task-started")).toBeVisible(); // BR-03
 
     await mouseDrag(page, card(page, task.id), columnList(page, "done"));
+    await answerDurationPrompt(page, 25); // BR-57
     await expect(cardByTitle(column(page, "done"), "ลากฉัน")).toBeVisible();
+    await expect(card(page, task.id).getByTestId("task-duration")).toHaveText("25 นาที");
     await expect(card(page, task.id).getByTestId("task-completed")).toBeVisible(); // BR-04 in
 
     await mouseDrag(page, card(page, task.id), columnList(page, "review"));

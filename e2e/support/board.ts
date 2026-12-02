@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { TaskStatus } from "../../src/types/domain";
 
 export function column(page: Page, status: TaskStatus): Locator {
@@ -68,4 +68,12 @@ export async function touchDrag(page: Page, source: Locator, target: Locator, wh
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
+}
+
+/** BR-57: answer the "ใช้เวลาไปกี่นาที?" prompt shown when a card enters "เสร็จแล้ว". */
+export async function answerDurationPrompt(page: Page, minutes: number): Promise<void> {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("ใช้เวลา (นาที)").fill(String(minutes));
+  await dialog.getByRole("button", { name: "ย้ายไปเสร็จแล้ว" }).click();
+  await expect(dialog).toHaveCount(0);
 }

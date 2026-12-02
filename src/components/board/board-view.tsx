@@ -40,6 +40,7 @@ import { BoardColumn, COLUMN_ID_PREFIX } from "./board-column";
 import { BoardFilters } from "./board-filters";
 import { DeleteTaskDialog } from "./delete-task-dialog";
 import { TaskCardContent } from "./task-card";
+import { DurationPromptDialog, type PendingDone } from "./duration-prompt-dialog";
 import { ReviewerPickerDialog } from "./reviewer-picker-dialog";
 import { TaskDialog, type TaskDialogMode } from "./task-dialog";
 import { CardDensityToggle } from "./card-density-toggle";
@@ -79,6 +80,7 @@ export function BoardView({
   const snapshot = useBoardStore((s) => s.snapshot);
   const year = useBoardStore((s) => s.year);
   const moveTask = useBoardStore((s) => s.moveTask);
+  const setDuration = useBoardStore((s) => s.setDuration);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   // Column a dragged card would drop into right now (glows).
@@ -87,6 +89,8 @@ export function BoardView({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // BR-53: card just moved into "review" without a reviewer -> ask who reviews it.
   const [pickingFor, setPickingFor] = useState<string | null>(null);
+  // BR-57: card waiting to enter "done" until its minutes are given.
+  const [pendingDone, setPendingDone] = useState<PendingDone | null>(null);
   const [filter, setFilter] = useState<BoardFilter>({ ...EMPTY_FILTER, day: initialDay });
   // Cards shown per column; grows by COLUMN_PAGE_SIZE per "แสดงเพิ่ม". Not remembered.
   const [limits, setLimits] = useState<Partial<Record<TaskStatus, number>>>({});
@@ -185,15 +189,25 @@ export function BoardView({
       const currentIndex = current.findIndex((t) => t.id === task.id);
       if (current[currentIndex - 1]?.position === before && current[currentIndex + 1]?.position === after) return;
     }
-    moveTask(task.id, toStatus, positionBetween(before, after));
+    const position = positionBetween(before, after);
+    if (toStatus === "done" && task.status !== "done") {
+      setPendingDone({ id: task.id, title: task.title, position });
+      return;
+    }
+    moveTask(task.id, toStatus, position);
     if (toStatus === "review" && task.status !== "review" && !task.reviewerId) setPickingFor(task.id);
   }
 
   /** Card menu "ย้ายไป…": append to the end of the target column. */
   function moveToColumn(id: string, to: TaskStatus) {
     const list = columns[to].filter((t) => t.id !== id);
-    moveTask(id, to, positionBetween(list[list.length - 1]?.position, undefined));
+    const position = positionBetween(list[list.length - 1]?.position, undefined);
     const task = tasks[id];
+    if (to === "done" && task && task.status !== "done") {
+      setPendingDone({ id, title: task.title, position });
+      return;
+    }
+    moveTask(id, to, position);
     if (to === "review" && task && task.status !== "review" && !task.reviewerId) setPickingFor(id);
   }
 
@@ -285,6 +299,17 @@ export function BoardView({
       <TaskDialog mode={dialog} onClose={() => setDialog(null)} categories={categories} years={years} />
       <DeleteTaskDialog taskId={deletingId} onClose={() => setDeletingId(null)} />
       <ReviewerPickerDialog taskId={pickingFor} onClose={() => setPickingFor(null)} />
+      <DurationPromptDialog
+        pending={pendingDone}
+        onConfirm={(minutes) => {
+          if (pendingDone) {
+            moveTask(pendingDone.id, "done", pendingDone.position);
+            setDuration(pendingDone.id, minutes);
+          }
+          setPendingDone(null);
+        }}
+        onCancel={() => setPendingDone(null)}
+      />
     </>
   );
 }

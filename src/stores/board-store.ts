@@ -23,6 +23,8 @@ export type BoardActions = {
   moveTask: (id: string, to: TaskStatus, position: number) => void;
   /** BR-53: name (or clear) the reviewer of a task in "review". */
   setReviewer: (id: string, reviewerId: string | null) => void;
+  /** BR-57: minutes worked of a task in "done" (asked right after it is moved there). */
+  setDuration: (id: string, minutes: number) => void;
   deleteTask: (id: string) => void;
   /**
    * After a successful save: saved rows become the new snapshot (FR-09).
@@ -153,6 +155,14 @@ export function createBoardStore(init: BoardInit) {
         const task = s.tasks[id];
         if (!task || task.status !== "review") return s;
         return { tasks: { ...s.tasks, [id]: { ...task, reviewerId } } };
+      });
+    },
+
+    setDuration: (id, minutes) => {
+      set((s) => {
+        const task = s.tasks[id];
+        if (!task || task.status !== "done") return s;
+        return { tasks: { ...s.tasks, [id]: { ...task, durationMinutes: minutes } } };
       });
     },
 

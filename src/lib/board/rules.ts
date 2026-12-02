@@ -29,20 +29,19 @@ export type TaskInputErrors = Partial<Record<keyof TaskInput, string>>;
 export const DURATION_MAX = 525_600;
 
 /**
- * BR-57: a task created straight in "done" (its first move is null -> done) must carry
- * minutes before it can be saved. A task created elsewhere and moved to done need not.
- * Mirrors the check in save_board_changes.
+ * BR-57 (changed 2 Dec 2026): a task created in "done" or moved into it since the last save
+ * needs at least 1 minute before it can be saved. Mirrors the check in save_board_changes.
+ * Saved done tasks without minutes (older ones, or 0 from a reviewer) are left alone.
  */
 export function missingDuration(
   task: Pick<BoardTask, "isNew" | "isDeleted" | "status" | "durationMinutes" | "moves">,
 ): boolean {
-  const first = task.moves[0];
+  const entered = task.isNew || task.moves.some((m) => m.to === "done");
   return (
-    task.isNew &&
     !task.isDeleted &&
     task.status === "done" &&
-    task.durationMinutes == null && // drafts saved before BR-57 have no field at all
-    (first === undefined || (first.from === null && first.to === "done"))
+    entered &&
+    (task.durationMinutes == null || task.durationMinutes < 1) // drafts saved before BR-57 have no field at all
   );
 }
 
@@ -82,11 +81,11 @@ export function validateTaskInput(input: TaskInput, status: TaskStatus, isNew: b
     errors.completedAt = "วันเวลาเสร็จต้องไม่ก่อนวันเวลาเริ่ม";
   }
 
-  // BR-57: minutes worked; required when creating straight in done.
+  // BR-57: minutes worked; every task in done needs at least 1 when saved from the dialog.
   if (status === "done") {
     const m = input.durationMinutes;
     if (m === null) {
-      if (isNew) errors.durationMinutes = "กรุณากรอกเวลาที่ใช้ (นาที)";
+      errors.durationMinutes = "กรุณากรอกเวลาที่ใช้ (นาที)";
     } else if (!Number.isInteger(m) || m < 1 || m > DURATION_MAX) {
       errors.durationMinutes = `เวลาที่ใช้ต้องเป็นจำนวนเต็ม 1–${DURATION_MAX.toLocaleString("th-TH")} นาที`;
     }

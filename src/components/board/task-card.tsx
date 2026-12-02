@@ -248,13 +248,14 @@ export function TaskCardContent({ task, categoryName, unsaved, due = null, class
             className="text-emerald-700 dark:text-emerald-400"
           />
         )}
-        {task.durationMinutes !== null && (
+        {/* BR-57: done tasks without minutes (older ones) read as 0 */}
+        {(task.durationMinutes !== null || task.status === "done") && (
           <div className="flex items-center gap-1.5" title="เวลาที่ใช้">
             <dt className="flex items-center gap-1">
               <TimerIcon className="size-3.5" aria-hidden />
               <span className="sr-only">ใช้เวลา</span>
             </dt>
-            <dd data-testid="task-duration">{formatDuration(task.durationMinutes)}</dd>
+            <dd data-testid="task-duration">{formatDuration(task.durationMinutes ?? 0)}</dd>
           </div>
         )}
       </dl>
