@@ -138,6 +138,21 @@ test.describe("FR-07 create / edit / delete", () => {
     await expect(unsavedCount(page)).toHaveText("ยังไม่บันทึก 1 รายการ");
   });
 
+  test("emptying the progress field clears it (v1.7.1)", async ({ page, makeUser }) => {
+    const user = await makeUser();
+    const [task] = await seedTasks(user.id, [{ title: "มีความคืบหน้า", status: "long_term", progress: 50 }]);
+    await loginAs(page, user);
+
+    await card(page, task.id).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("ความคืบหน้า (%)").fill("");
+    await dialog.getByRole("button", { name: "ตกลง" }).click();
+    await expect(card(page, task.id).getByRole("progressbar")).toHaveCount(0);
+    await page.getByRole("button", { name: "บันทึก", exact: true }).click();
+    await expect(unsavedCount(page)).toHaveText("บันทึกแล้ว");
+    expect((await tasksOf(user.id))[0]?.progress).toBeNull();
+  });
+
   test("BR-12: deletes a task after confirmation", async ({ page, makeUser }) => {
     const user = await makeUser();
     const [task] = await seedTasks(user.id, [{ title: "งานที่จะลบ", status: "short_term" }]);

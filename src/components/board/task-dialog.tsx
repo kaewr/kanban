@@ -112,7 +112,8 @@ function TaskForm({ status, task, categories, years, onDone }: FormProps) {
       priority: Number(text("priority")) as TaskPriority,
       year: Number(text("year")),
       dueDate: text("dueDate") || null,
-      progress: showProgress && progress !== "" ? Number(progress) : (task?.progress ?? null),
+      // Shown field: empty clears it. Hidden (other columns): keep what the task has.
+      progress: showProgress ? (progress === "" ? null : Number(progress)) : (task?.progress ?? null),
       startedAt: started ? dateTimeInputToTimestamp(started, task?.startedAt ?? openedAt) : null,
       completedAt: completed ? dateTimeInputToTimestamp(completed, task?.completedAt ?? openedAt) : null,
       reviewerId: status === "review" ? text("reviewerId") || null : null,
