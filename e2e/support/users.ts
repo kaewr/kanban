@@ -90,8 +90,15 @@ export async function setActive(userId: string, isActive: boolean): Promise<void
 export async function deleteTestUser(userId: string): Promise<void> {
   // Demote first so deleting never trips BR-27; tasks/history are cleaned before profile.
   await service().from("profiles").update({ role: "user" }).eq("id", userId);
-  const { data: tasks } = await service().from("tasks").select("id").eq("owner_id", userId);
-  const taskIds = (tasks ?? []).map((t) => t.id);
+  // Paged and deleted in batches: a user may have more tasks than one API response (1000 rows)
+  // or than fits in one request URL (v1.12.0 tests create 1,200).
+  const taskIds: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data } = await service().from("tasks").select("id").eq("owner_id", userId).order("id").range(from, from + 999);
+    taskIds.push(...(data ?? []).map((t) => t.id));
+    if (!data || data.length < 1000) break;
+  }
+  const batches = Array.from({ length: Math.ceil(taskIds.length / 200) }, (_, i) => taskIds.slice(i * 200, i * 200 + 200));
   await service().from("leaves").delete().or(`owner_id.eq.${userId},created_by.eq.${userId}`);
   // BR-53..56: notifications -> review requests -> reviewer on other people's tasks.
   const reviewFilter = `owner_id.eq.${userId},reviewer_id.eq.${userId},requested_by.eq.${userId},decided_by.eq.${userId}`;
@@ -99,13 +106,13 @@ export async function deleteTestUser(userId: string): Promise<void> {
   const reviewIds = (reviews ?? []).map((r) => r.id);
   await service().from("notifications").delete().or(`user_id.eq.${userId},actor_id.eq.${userId}`);
   if (reviewIds.length > 0) await service().from("notifications").delete().in("review_id", reviewIds);
-  if (taskIds.length > 0) await service().from("notifications").delete().in("task_id", taskIds);
+  for (const batch of batches) await service().from("notifications").delete().in("task_id", batch);
   await service().from("task_reviews").delete().or(reviewFilter);
   await service().from("tasks").update({ reviewer_id: null }).eq("reviewer_id", userId);
   await service().from("task_history").delete().eq("changed_by", userId);
-  if (taskIds.length > 0) {
-    await service().from("task_history").delete().in("task_id", taskIds);
-    await service().from("tasks").delete().in("id", taskIds);
+  for (const batch of batches) {
+    await service().from("task_history").delete().in("task_id", batch);
+    await service().from("tasks").delete().in("id", batch);
   }
   await service().auth.admin.deleteUser(userId);
 }

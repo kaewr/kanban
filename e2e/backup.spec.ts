@@ -176,3 +176,87 @@ test.describe("backup and restore", () => {
     await expect(userPage).toHaveURL(/\/board$/);
   });
 });
+
+// v1.12.0: streamed download without indentation; restore in parts (each request small);
+// files saved before (indented) still restore; the size estimate is shown to admins.
+test.describe("large backups (v1.12.0)", () => {
+  test("restores thousands of rows in small parts and reports the totals", async ({ page, makeUser }) => {
+    test.slow();
+    const admin = await makeUser({ role: "admin" });
+    const user = await makeUser();
+    const { data: category } = await service().from("categories").select("id").limit(1).single();
+    const tasks = Array.from({ length: 1_200 }, (_, i) => ({
+      owner_id: user.id, title: `งานจำนวนมาก ${i}`, status: "done", category_id: category!.id, year: 2570,
+      position: i, description: "รายละเอียดงานเพื่อให้ไฟล์ใหญ่ขึ้น ".repeat(10),
+      started_at: "2026-11-01T02:00:00Z", completed_at: "2026-11-01T03:00:00Z", duration_minutes: 30,
+    }));
+    const { data: inserted, error } = await service().from("tasks").insert(tasks).select("id");
+    expect(error).toBeNull();
+    const history = inserted!.flatMap((t) => [
+      { task_id: t.id, from_status: null, to_status: "in_progress", changed_by: user.id, changed_at: "2026-11-01T02:00:00Z" },
+      { task_id: t.id, from_status: "in_progress", to_status: "done", changed_by: user.id, changed_at: "2026-11-01T03:00:00Z" },
+    ]);
+    expect((await service().from("task_history").insert(history)).error).toBeNull();
+
+    await loginAs(page, admin);
+    const res = await page.request.get("/api/admin/backup");
+    const text = await res.text();
+    expect(text.startsWith('{"format":"kanban-backup"')).toBe(true);
+    expect(text).not.toContain('\n  "'); // not indented any more
+    const backup = trim(JSON.parse(text) as Backup, [user.id]);
+    expect(backup.data.tasks).toHaveLength(1_200);
+    expect(backup.data.task_history).toHaveLength(2_400);
+
+    // Lose everything of this user, then restore it from the file.
+    const ids = inserted!.map((t) => t.id);
+    for (let i = 0; i < ids.length; i += 200) {
+      await service().from("task_history").delete().in("task_id", ids.slice(i, i + 200));
+      await service().from("tasks").delete().in("id", ids.slice(i, i + 200));
+    }
+
+    const sizes: number[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/admin/restore")) sizes.push(Buffer.byteLength(r.postData() ?? ""));
+    });
+    await restore(page, backup);
+    await expect(cell(page, "tasks", "inserted")).toHaveText("1200");
+    await expect(cell(page, "task_history", "inserted")).toHaveText("2400");
+    await expect(cell(page, "profiles", "skipped")).toHaveText("1"); // counted once, not per part
+    expect(sizes.length).toBeGreaterThan(5);
+    for (const size of sizes) expect(size).toBeLessThan(1.5 * 1024 * 1024);
+    const { count } = await service().from("tasks").select("id", { count: "exact", head: true }).eq("owner_id", user.id);
+    expect(count).toBe(1_200);
+  });
+
+  test("an indented file from earlier versions still restores", async ({ page, makeUser }) => {
+    const admin = await makeUser({ role: "admin" });
+    const user = await makeUser();
+    const [task] = await seedTasks(user.id, [{ title: "จากไฟล์รุ่นเก่า", status: "short_term" }]);
+    await loginAs(page, admin);
+    const backup = trim(await download(page.request), [user.id]);
+    await service().from("task_history").delete().eq("task_id", task.id);
+    await service().from("tasks").delete().eq("id", task.id);
+
+    await gotoReady(page, "/admin/backup");
+    await page.getByLabel("เลือกไฟล์ backup (.json)").setInputFiles({
+      name: "kanban-backup-old.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup, null, 2)), // how files looked before v1.12.0
+    });
+    await page.getByRole("button", { name: "ยืนยันกู้คืนข้อมูล" }).click();
+    await expect(cell(page, "tasks", "inserted")).toHaveText("1");
+  });
+
+  test("admins see the estimated backup size", async ({ page, makeUser }) => {
+    const admin = await makeUser({ role: "admin" });
+    await loginAs(page, admin);
+    await gotoReady(page, "/admin/backup");
+    const notice = page.getByTestId("backup-size");
+    await expect(notice).toContainText("ขนาดไฟล์ backup ประมาณ");
+    await expect(notice).toContainText("จากเพดานการกู้คืน 100.0 MB");
+    await expect(notice).toHaveAttribute("data-level", "ok");
+    // The admin home shows it only when a warning is due.
+    await gotoReady(page, "/admin");
+    await expect(page.getByTestId("backup-size")).toHaveCount(0);
+  });
+});

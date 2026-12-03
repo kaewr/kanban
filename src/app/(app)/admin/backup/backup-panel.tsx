@@ -10,14 +10,21 @@ import {
   BACKUP_MAX_BYTES,
   BACKUP_TABLES,
   BACKUP_TABLE_LABEL,
+  BACKUP_ALERT_BYTES,
   checkBackup,
+  formatMegabytes,
+  mergeReports,
+  splitBackup,
   type BackupCounts,
+  type BackupFile,
+  type RestorePart,
   type RestoreReport,
 } from "@/lib/backup/format";
 import { THAI_MONTHS } from "@/lib/board/year";
 import { cn } from "@/lib/utils";
 
-type Picked = { name: string; text: string; counts: BackupCounts; createdAt: string };
+type Picked = { name: string; size: number; backup: BackupFile; counts: BackupCounts; createdAt: string };
+type Progress = { done: number; total: number };
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
@@ -34,6 +41,7 @@ export function BackupPanel() {
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
   const [report, setReport] = useState<RestoreReport | null>(null);
+  const [progress, setProgress] = useState<Progress | null>(null);
 
   async function onPick(event: ChangeEvent<HTMLInputElement>) {
     setError(undefined);
@@ -42,7 +50,7 @@ export function BackupPanel() {
     const file = event.target.files?.[0];
     if (!file) return;
     if (file.size > BACKUP_MAX_BYTES) {
-      setError("ไฟล์ใหญ่เกินไป");
+      setError(`ไฟล์ใหญ่เกิน ${formatMegabytes(BACKUP_MAX_BYTES)} จึงกู้คืนในเบราว์เซอร์ไม่ได้ ติดต่อผู้พัฒนาระบบ`);
       return;
     }
     const text = await file.text();
@@ -58,33 +66,50 @@ export function BackupPanel() {
       setError(check.error);
       return;
     }
-    setPicked({ name: file.name, text, counts: check.counts, createdAt: check.backup.created_at });
+    setPicked({ name: file.name, size: file.size, backup: check.backup, counts: check.counts, createdAt: check.backup.created_at });
   }
 
+  /** v1.12.0: sends the file in parts, in order; stops at the first part that fails. */
   async function onRestore() {
     if (!picked) return;
+    const parts = splitBackup(picked.backup);
+    const results: { part: RestorePart; report: RestoreReport }[] = [];
     setPending(true);
     setError(undefined);
+    setProgress({ done: 0, total: parts.length });
     try {
-      const res = await fetch("/api/admin/restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: picked.text,
-      });
-      const body: unknown = await res.json().catch(() => null);
-      if (!res.ok) {
-        const message =
-          body && typeof body === "object" && "error" in body ? String(body.error) : "กู้คืนข้อมูลไม่สำเร็จ";
-        setError(message);
-        return;
+      for (const [i, part] of parts.entries()) {
+        let failure: string | null = null;
+        try {
+          const res = await fetch("/api/admin/restore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(part.backup),
+          });
+          const body: unknown = await res.json().catch(() => null);
+          if (res.ok) results.push({ part, report: body as RestoreReport });
+          else failure = body && typeof body === "object" && "error" in body ? String(body.error) : "กู้คืนข้อมูลไม่สำเร็จ";
+        } catch {
+          failure = "เชื่อมต่อเซิร์ฟเวอร์ไม่ได้";
+        }
+        if (failure) {
+          setError(
+            i === 0
+              ? failure
+              : `${failure} (หยุดที่ส่วนที่ ${i + 1} จาก ${parts.length}: ส่วนที่ 1–${i} บันทึกแล้ว ` +
+                  "กดยืนยันกู้คืนไฟล์เดิมอีกครั้งได้เลย ข้อมูลที่มีแล้วจะถูกข้าม)",
+          );
+          if (results.length > 0) setReport(mergeReports(results));
+          return;
+        }
+        setProgress({ done: i + 1, total: parts.length });
       }
-      setReport(body as RestoreReport);
+      setReport(mergeReports(results));
       setPicked(null);
       if (fileInput.current) fileInput.current.value = "";
-    } catch {
-      setError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่อีกครั้ง");
     } finally {
       setPending(false);
+      setProgress(null);
     }
   }
 
@@ -149,11 +174,33 @@ export function BackupPanel() {
                   </li>
                 ))}
               </ul>
-              <div>
+              {picked.size >= BACKUP_ALERT_BYTES && (
+                <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                  ไฟล์ขนาด {formatMegabytes(picked.size)} การกู้คืนอาจใช้เวลานานและใช้หน่วยความจำของเครื่องมาก
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
                 <Button onClick={onRestore} disabled={pending} className="gap-1.5">
                   <UploadIcon aria-hidden />
                   {pending ? "กำลังกู้คืน…" : "ยืนยันกู้คืนข้อมูล"}
                 </Button>
+                {progress && (
+                  <div className="flex min-w-48 flex-1 flex-col gap-1" data-testid="restore-progress">
+                    <span className="text-sm text-muted-foreground tabular-nums">
+                      กำลังกู้คืน ส่วนที่ {Math.min(progress.done + 1, progress.total)} จาก {progress.total}
+                    </span>
+                    <div
+                      role="progressbar"
+                      aria-label="ความคืบหน้าการกู้คืน"
+                      aria-valuemin={0}
+                      aria-valuemax={progress.total}
+                      aria-valuenow={progress.done}
+                      className="h-1.5 overflow-hidden rounded-full bg-muted"
+                    >
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

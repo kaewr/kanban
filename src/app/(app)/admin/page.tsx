@@ -11,7 +11,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BackupSizeNotice } from "@/components/backup-size-notice";
 import { requireAdmin } from "@/lib/auth";
+import { loadBackupEstimate } from "@/lib/backup/size";
 import { ROUTES } from "@/lib/routes";
 
 export const metadata = { title: "Admin | Kanban Board บันทึกงาน" };
@@ -65,6 +67,8 @@ const SECTIONS = [
 
 export default async function AdminPage() {
   await requireAdmin();
+  // v1.12.0: warn admins before the backup file gets too big to restore.
+  const estimate = await loadBackupEstimate();
 
   return (
     <div className="flex flex-col gap-6">
@@ -75,6 +79,7 @@ export default async function AdminPage() {
         </h1>
         <p className="text-sm text-muted-foreground">จัดการผู้ใช้ บอร์ด หมวดหมู่ และการตั้งค่าของระบบ</p>
       </div>
+      <BackupSizeNotice estimate={estimate} compact />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SECTIONS.map(({ href, title, description, icon: Icon }) => (
           <Link key={href} href={href} className="group rounded-xl focus-visible:outline-2">

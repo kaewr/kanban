@@ -53,24 +53,38 @@ export async function GET() {
   if (failed) return apiError(500, "สร้างไฟล์ backup ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
 
   const now = new Date();
-  const body = {
-    format: BACKUP_FORMAT,
-    version: BACKUP_VERSION,
-    created_at: now.toISOString(),
-    data: {
-      profiles: profiles.data,
-      categories: categories.data,
-      tasks: tasks.data,
-      task_history: history.data,
-      leaves: leaves.data,
-      holidays: holidays.data,
-      task_title_presets: presets.data,
-      task_reviews: reviews.data,
-      app_settings: settings.data,
-    },
+  const data = {
+    profiles: profiles.data,
+    categories: categories.data,
+    tasks: tasks.data,
+    task_history: history.data,
+    leaves: leaves.data,
+    holidays: holidays.data,
+    task_title_presets: presets.data,
+    task_reviews: reviews.data,
   };
 
-  return new Response(JSON.stringify(body, null, 2), {
+  // v1.12.0: streamed (Vercel caps a single response at 4.5 MB, streamed ones are exempt) and not
+  // indented (about a quarter smaller). The file is the same JSON as before.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const write = (text: string) => controller.enqueue(encoder.encode(text));
+      write(`{"format":${JSON.stringify(BACKUP_FORMAT)},"version":${BACKUP_VERSION},"created_at":${JSON.stringify(now.toISOString())},"data":{`);
+      for (const [name, maybeRows] of Object.entries(data)) {
+        const rows = maybeRows ?? []; // never null here: a failed read returned 500 above
+        write(`${JSON.stringify(name)}:[`);
+        for (let i = 0; i < rows.length; i += 500) {
+          write((i > 0 ? "," : "") + rows.slice(i, i + 500).map((r) => JSON.stringify(r)).join(","));
+        }
+        write("],");
+      }
+      write(`"app_settings":${JSON.stringify(settings.data)}}}`);
+      controller.close();
+    },
+  });
+
+  return new Response(stream, {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="${backupFileName(now)}"`,

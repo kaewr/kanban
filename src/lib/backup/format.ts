@@ -3,7 +3,10 @@
 
 export const BACKUP_FORMAT = "kanban-backup";
 export const BACKUP_VERSION = 1;
-export const BACKUP_MAX_BYTES = 20 * 1024 * 1024;
+/** Largest file the browser reads for a restore (the whole file is parsed in memory). */
+export const BACKUP_MAX_BYTES = 100 * 1024 * 1024;
+/** Largest restore request (a part of the file): Vercel functions take at most 4.5 MB. */
+export const RESTORE_PART_MAX_BYTES = 4 * 1024 * 1024;
 
 export const BACKUP_TABLES = ["profiles", "categories", "tasks", "task_history", "leaves", "holidays", "task_title_presets", "task_reviews"] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
@@ -110,3 +113,132 @@ export type RestoreReport = Record<BackupTable, RestoreTableResult> & {
   errors: string[];
   accountsCreated: number;
 };
+
+// ---------------------------------------------------------------------------
+// v1.12.0: restore in parts. The browser splits one backup file into small backup files
+// (each valid on its own) and sends them in order; admin_restore() inserts only missing rows,
+// so the parts add up to the whole file and sending the same file again is safe.
+// ---------------------------------------------------------------------------
+
+/** Rows of the big tables per part, and a byte budget per part (well under the request cap). */
+const ROWS_PER_PART = 500;
+const PART_TARGET_BYTES = 1024 * 1024;
+
+/** One request: a backup file holding some rows, and the tables whose results it reports. */
+export type RestorePart = { backup: BackupFile; counts: BackupTable[] };
+
+function emptyData(): BackupFile["data"] {
+  const tables = Object.fromEntries(BACKUP_TABLES.map((t) => [t, [] as Row[]])) as Record<BackupTable, Row[]>;
+  return { ...tables, app_settings: null };
+}
+
+/** Rows in chunks of at most ROWS_PER_PART rows and about PART_TARGET_BYTES. */
+function chunk(rows: Row[]): Row[][] {
+  const chunks: Row[][] = [];
+  let current: Row[] = [];
+  let bytes = 0;
+  for (const row of rows) {
+    const size = JSON.stringify(row).length;
+    if (current.length > 0 && (current.length >= ROWS_PER_PART || bytes + size > PART_TARGET_BYTES)) {
+      chunks.push(current);
+      current = [];
+      bytes = 0;
+    }
+    current.push(row);
+    bytes += size;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
+/**
+ * Splits a checked backup into parts, in the order rows depend on each other: people and the
+ * small reference tables first, then tasks (file order: a review task comes after the task it
+ * reviews), history, leaves and review requests. Parts with tasks carry the categories and
+ * presets again, because admin_restore() maps them by name within one call (counted once).
+ */
+export function splitBackup(backup: BackupFile): RestorePart[] {
+  const d = backup.data;
+  const part = (data: Partial<BackupFile["data"]>, counts: BackupTable[]): RestorePart => ({
+    backup: { ...backup, data: { ...emptyData(), ...data } },
+    counts,
+  });
+  const parts: RestorePart[] = [
+    part(
+      {
+        profiles: d.profiles,
+        categories: d.categories,
+        task_title_presets: d.task_title_presets,
+        holidays: d.holidays,
+        app_settings: d.app_settings,
+      },
+      ["profiles", "categories", "task_title_presets", "holidays"],
+    ),
+  ];
+  for (const rows of chunk(d.tasks)) {
+    parts.push(part({ tasks: rows, categories: d.categories, task_title_presets: d.task_title_presets }, ["tasks"]));
+  }
+  for (const table of ["task_history", "leaves", "task_reviews"] as const) {
+    for (const rows of chunk(d[table])) parts.push(part({ [table]: rows }, [table]));
+  }
+  return parts;
+}
+
+/** Adds up the reports of the parts (each table counted only from the parts that carry it). */
+export function mergeReports(results: { part: RestorePart; report: RestoreReport }[]): RestoreReport {
+  const zero = (): RestoreTableResult => ({ inserted: 0, skipped: 0, failed: 0 });
+  const merged = {
+    ...(Object.fromEntries(BACKUP_TABLES.map((t) => [t, zero()])) as Record<BackupTable, RestoreTableResult>),
+    settings: results[0]?.report.settings ?? { current_fiscal_start_month: null, backup_fiscal_start_month: null, same: true },
+    errors: [] as string[],
+    accountsCreated: 0,
+  };
+  for (const { part, report } of results) {
+    for (const table of part.counts) {
+      merged[table].inserted += report[table].inserted;
+      merged[table].skipped += report[table].skipped;
+      merged[table].failed += report[table].failed;
+    }
+    merged.errors.push(...report.errors);
+    merged.accountsCreated += report.accountsCreated;
+  }
+  return merged;
+}
+
+// ---------------------------------------------------------------------------
+// v1.12.0: backup size warning for admins (estimated from row counts, no file is built).
+// ---------------------------------------------------------------------------
+
+/** Average bytes per row in a downloaded file, measured on prod data 3 Dec 2026. */
+export const BACKUP_BYTES_PER_ROW: Record<BackupTable, number> = {
+  profiles: 340,
+  categories: 121,
+  tasks: 1059,
+  task_history: 194,
+  leaves: 447,
+  holidays: 132,
+  task_title_presets: 185,
+  task_reviews: 439,
+};
+
+/** Warn from here: plan compressing the file or one file per year (estimate may be ±30 %). */
+export const BACKUP_WARN_BYTES = 30 * 1024 * 1024;
+/** Act now: getting close to BACKUP_MAX_BYTES, the largest file a restore reads. */
+export const BACKUP_ALERT_BYTES = 50 * 1024 * 1024;
+
+export type BackupSizeLevel = "ok" | "warn" | "alert";
+
+export function estimateBackupBytes(counts: BackupCounts): number {
+  return BACKUP_TABLES.reduce((sum, t) => sum + counts[t] * BACKUP_BYTES_PER_ROW[t], 0);
+}
+
+export function backupSizeLevel(bytes: number): BackupSizeLevel {
+  if (bytes >= BACKUP_ALERT_BYTES) return "alert";
+  if (bytes >= BACKUP_WARN_BYTES) return "warn";
+  return "ok";
+}
+
+/** e.g. "0.7 MB", "31.4 MB". */
+export function formatMegabytes(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toLocaleString("th-TH", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} MB`;
+}

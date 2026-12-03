@@ -7,7 +7,7 @@ import {
   getDefaultPassword,
   requireAdminApi,
 } from "@/lib/admin/api";
-import { BACKUP_MAX_BYTES, checkBackup, type RestoreReport } from "@/lib/backup/format";
+import { RESTORE_PART_MAX_BYTES, checkBackup, type RestoreReport } from "@/lib/backup/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { toAuthEmail } from "@/lib/username";
 import type { Json } from "@/types/database";
@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   if (response) return response;
 
   const text = await request.text();
-  if (text.length > BACKUP_MAX_BYTES) return apiError(413, "ไฟล์ backup ใหญ่เกินไป");
+  // v1.12.0: the page sends a file in parts (splitBackup); one request stays under Vercel's 4.5 MB.
+  if (text.length > RESTORE_PART_MAX_BYTES) return apiError(413, "ข้อมูลที่ส่งมาใหญ่เกินไป กรุณากู้คืนจากหน้าสำรองและกู้คืนข้อมูล");
   let raw: unknown;
   try {
     raw = JSON.parse(text);
